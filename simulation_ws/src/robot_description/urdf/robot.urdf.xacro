@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rk_rover">
+  <xacro:property name="p" value="${xacro.load_yaml('../config/robot.yaml')}"/>
+  <xacro:include filename="gazebo.xacro"/>
+  <material name="teal"><color rgba="0.055 0.35 0.39 1"/></material>
+  <material name="rubber"><color rgba="0.055 0.063 0.075 1"/></material>
+  <material name="alloy"><color rgba="0.68 0.72 0.73 1"/></material>
+  <material name="amber"><color rgba="1 0.56 0.08 1"/></material>
+
+  <xacro:macro name="box_inertia" params="m x y z xyz">
+    <inertial><origin xyz="${xyz}"/><mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" iyy="${m*(x*x+z*z)/12}" izz="${m*(x*x+y*y)/12}" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+  <xacro:macro name="box_visual" params="xyz size color">
+    <visual><origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry><material name="${color}"/></visual>
+  </xacro:macro>
+  <link name="base_link">
+    <xacro:box_inertia m="${p.body_mass}" x="${p.body_length}" y="${p.body_width}" z="${p.body_height}" xyz="${p.body_com_x} 0 ${p.body_z}"/>
+    <xacro:box_visual xyz="0 0 ${p.body_z}" size="${p.body_length} ${p.body_width} ${p.body_height}" color="teal"/>
+    <xacro:box_visual xyz="0.17 0 0.115" size="0.015 0.255 0.021" color="amber"/>
+    <xacro:box_visual xyz="0.015 0 0.194" size="0.044 0.05 0.057" color="alloy"/>
+    <xacro:box_visual xyz="0.15 0 0.178" size="0.026 0.034 0.025" color="alloy"/>
+    <collision><origin xyz="0 0 ${p.body_z}"/><geometry><box size="${p.body_length} ${p.body_width} ${p.body_height}"/></geometry></collision>
+  </link>
+  <!-- REP-103 双轮均绕 +Y 旋转，轴线与地面平行，正转驱动底盘沿 +X。 -->
+  <xacro:macro name="wheel" params="side sign">
+    <xacro:property name="r" value="${p.wheel_radius}"/><xacro:property name="w" value="${p.wheel_width}"/>
+    <xacro:property name="m" value="${p.wheel_mass}"/>
+    <link name="${side}_wheel_link">
+      <visual><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${r}" length="${w}"/></geometry><material name="rubber"/></visual>
+      <collision><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${r}" length="${w}"/></geometry></collision>
+      <inertial><mass value="${m}"/><inertia ixx="${m*(3*r*r+w*w)/12}" iyy="${m*r*r/2}" izz="${m*(3*r*r+w*w)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
+    </link>
+    <joint type="continuous" name="${side}_wheel_joint">
+      <parent link="base_link"/><child link="${side}_wheel_link"/><origin xyz="0 ${sign*p.wheel_separation/2} ${r}"/>
+      <axis xyz="0 1 0"/><limit effort="4" velocity="16"/>
+    </joint>
+    <gazebo reference="${side}_wheel_link"><mu1>${p.wheel_mu}</mu1><mu2>${p.wheel_mu}</mu2></gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" sign="1"/><xacro:wheel side="right" sign="-1"/>
+  <xacro:macro name="fixed_joint" params="child xyz parent:=base_link rpy:='0 0 0'">
+    <joint name="${child}_joint" type="fixed"><parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}" rpy="${rpy}"/></joint>
+  </xacro:macro>
+  <link name="caster_link">
+    <visual><geometry><sphere radius="${p.caster_radius}"/></geometry><material name="alloy"/></visual>
+    <collision><geometry><sphere radius="${p.caster_radius}"/></geometry></collision>
+    <inertial><mass value="${p.caster_mass}"/><inertia ixx="${0.4*p.caster_mass*p.caster_radius**2}" iyy="${0.4*p.caster_mass*p.caster_radius**2}" izz="${0.4*p.caster_mass*p.caster_radius**2}" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <xacro:fixed_joint child="caster_link" xyz="${p.caster_x} 0 ${p.caster_radius}"/>
+  <gazebo reference="caster_link"><mu1>${p.caster_mu}</mu1><mu2>${p.caster_mu}</mu2></gazebo>
+  <link name="camera_link">
+    <xacro:box_inertia m="0.045" x="0.032" y="0.07" z="0.035" xyz="0 0 0"/>
+    <xacro:box_visual xyz="0 0 0" size="0.032 0.07 0.035" color="rubber"/>
+    <collision><geometry><box size="0.032 0.07 0.035"/></geometry></collision>
+  </link>
+  <xacro:fixed_joint child="camera_link" xyz="${p.camera_xyz}"/>
+  <!-- Gazebo 相机沿 +X 渲染。ROS 光学轴为 +Z 向前、+X 向右、+Y 向下。 -->
+  <link name="camera_optical_frame"/>
+  <xacro:fixed_joint parent="camera_link" child="camera_optical_frame" xyz="${p.camera_lens_x} 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  <link name="laser_link">
+    <visual><geometry><cylinder radius="0.036" length="0.03"/></geometry><material name="rubber"/></visual>
+    <collision><geometry><cylinder radius="0.036" length="0.03"/></geometry></collision>
+    <inertial><mass value="0.08"/><inertia ixx="0.00003192" iyy="0.00003192" izz="0.00005184" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <xacro:fixed_joint child="laser_link" xyz="${p.laser_xyz}"/>
+  <link name="imu_link"><xacro:box_inertia m="0.01" x="0.02" y="0.02" z="0.008" xyz="0 0 0"/></link>
+  <xacro:fixed_joint child="imu_link" xyz="${p.imu_xyz}"/>
+  <xacro:fortress_systems/>
+</robot>

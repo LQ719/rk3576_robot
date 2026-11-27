@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <model name="blue_chair">
+    <static>true</static>
+    <link name="seat">
+      <pose>0 0 0.44 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.44 0.43 0.06</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.44 0.43 0.06</size></box></geometry>
+        <material><ambient>0.12 0.36 0.58 1</ambient><diffuse>0.12 0.36 0.58 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="back">
+      <pose>-0.195 0 0.70 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.055 0.43 0.48</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.055 0.43 0.48</size></box></geometry>
+        <material><ambient>0.12 0.36 0.58 1</ambient><diffuse>0.12 0.36 0.58 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_fl">
+      <pose>0.17 0.16 0.205 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.41</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.41</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_fr">
+      <pose>0.17 -0.16 0.205 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.41</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.41</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_rl">
+      <pose>-0.17 0.16 0.205 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.41</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.41</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_rr">
+      <pose>-0.17 -0.16 0.205 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.41</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.41</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "GDB · 控制保护节点（独立调试域）",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/simulation_ws/install/robot_sim_control/lib/robot_sim_control/control_guard",
+      "args": [
+        "--ros-args",
+        "-p",
+        "use_sim_time:=true",
+        "--params-file",
+        "${workspaceFolder}/simulation_ws/src/robot_sim_control/config/control.yaml"
+      ],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build ROS2 Workspace",
+      "environment": [
+        {
+          "name": "ROS_DOMAIN_ID",
+          "value": "21"
+        },
+        {
+          "name": "RMW_IMPLEMENTATION",
+          "value": "rmw_fastrtps_cpp"
+        }
+      ],
+      "MIMode": "gdb",
+      "miDebuggerPath": "${workspaceFolder}/scripts/ros_gdb.sh",
+      "externalConsole": false
+    },
+    {
+      "name": "GDB · 附加到运行中的 control_guard",
+      "type": "cppdbg",
+      "request": "attach",
+      "program": "${workspaceFolder}/simulation_ws/install/robot_sim_control/lib/robot_sim_control/control_guard",
+      "processId": "${command:pickProcess}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "${workspaceFolder}/scripts/ros_gdb.sh"
+    }
+  ]
+}

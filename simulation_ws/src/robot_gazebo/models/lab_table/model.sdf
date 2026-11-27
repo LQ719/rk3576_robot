@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <model name="lab_table">
+    <static>true</static>
+    <link name="top">
+      <pose>0 0 0.74 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>1.4 0.85 0.07</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>1.4 0.85 0.07</size></box></geometry>
+        <material><ambient>0.60 0.36 0.16 1</ambient><diffuse>0.60 0.36 0.16 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_fl">
+      <pose>0.62 0.345 0.3525 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.705</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.705</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_fr">
+      <pose>0.62 -0.345 0.3525 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.705</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.705</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_rl">
+      <pose>-0.62 0.345 0.3525 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.705</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.705</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="leg_rr">
+      <pose>-0.62 -0.345 0.3525 0 0 0</pose>
+      <collision name="solid"><geometry><box><size>0.042 0.042 0.705</size></box></geometry></collision>
+      <visual name="surface"><geometry><box><size>0.042 0.042 0.705</size></box></geometry>
+        <material><ambient>0.13 0.18 0.2 1</ambient><diffuse>0.13 0.18 0.2 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

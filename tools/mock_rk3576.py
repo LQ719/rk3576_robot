@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""PC 或具备 Humble 的 ARM64 上的接口验收，仅发布 /cmd_vel。"""
+import argparse
+from collections import defaultdict, deque
+import json
+import math
+from pathlib import Path
+import time
+
+import rclpy
+from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from rclpy.qos import QoSProfile, qos_profile_sensor_data
+from rosgraph_msgs.msg import Clock
+from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan
+
+TYPES = {"/camera/image_raw": Image, "/camera/camera_info": CameraInfo, "/scan": LaserScan,
+         "/imu": Imu, "/odom": Odometry, "/joint_states": JointState}
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def seconds(stamp):
+    return stamp.sec + stamp.nanosec * 1e-9
+
+
+def yaw(q):
+    return math.atan2(2 * (q.w*q.z + q.x*q.y), 1 - 2 * (q.y*q.y + q.z*q.z))
+
+
+def angle_delta(before, after):
+    return math.atan2(math.sin(after - before), math.cos(after - before))
+
+
+class MockBoard(Node):
+    def __init__(self):
+        super().__init__("mock_rk3576", parameter_overrides=[Parameter("use_sim_time", value=True)])
+        self.latest = {}
+        self.samples = defaultdict(lambda: deque(maxlen=3000))
+        self.clock = None
+        self.clock_resets = 0
+        self.last_send_wall = None
+        for topic, cls in TYPES.items():
+            self.create_subscription(cls, topic, lambda msg, t=topic: self.receive(t, msg),
+                                     qos_profile_sensor_data)
+        self.create_subscription(Clock, "/clock", self.receive_clock, qos_profile_sensor_data)
+        self.cmd = self.create_publisher(Twist, "/cmd_vel", QoSProfile(depth=1))
+
+    def receive(self, topic, msg):
+        self.latest[topic] = msg
+        self.samples[topic].append((time.monotonic(), seconds(msg.header.stamp)))
+
+    def receive_clock(self, msg):
+        new = seconds(msg.clock)
+        if self.clock is not None and new < self.clock:
+            self.clock_resets += 1
+        self.clock = new
+
+    def publish(self, linear=0., angular=0.):
+        t = Twist()
+        t.linear.x, t.angular.z = float(linear), float(angular)
+        self.last_send_wall = time.monotonic()
+        self.cmd.publish(t)
+
+    def until(self, predicate, timeout=15, command=None):
+        start = next_send = time.monotonic()
+        while not predicate():
+            now = time.monotonic()
+            if now - start > timeout:
+                raise TimeoutError(f"等待条件超时 ({timeout}s)，收到 {sorted(self.latest)}")
+            if command is not None and now >= next_send:
+                self.publish(*command)
+                next_send = now + 0.05
+            rclpy.spin_once(self, timeout_sec=0.015)
+
+    def wait_wall(self, duration, cmd=None):
+        end = time.monotonic() + duration
+        self.until(lambda: time.monotonic() >= end, duration + 2, cmd)
+
+    def drive(self, duration, cmd=None):
+        # 同步服务和外部调试命令可能阻塞本线程。用新到的时钟样本建立本次运动起点。
+        last = self.clock
+        self.until(lambda: self.clock != last, 5, cmd)
+        end = self.clock + duration
+        self.until(lambda: self.clock >= end, max(12, duration * 8), cmd)
+
+    def ready(self, timeout):
+        self.until(lambda: len(self.latest) == len(TYPES) and self.clock is not None
+                   and self.cmd.get_subscription_count() > 0, timeout)
+
+    def pose(self):
+        pose = self.latest["/odom"].pose.pose
+        return pose.position.x, pose.position.y, yaw(pose.orientation)
+
+    def stopped(self):
+        v = self.latest["/odom"].twist.twist
+        return abs(v.linear.x) < 0.018 and abs(v.angular.z) < 0.06
+
+
+def measure(node):
+    start = time.monotonic()
+    sim_start = node.clock
+    node.wait_wall(5)
+    rates = {}
+    for topic in TYPES:
+        sample = [(w, s) for w, s in node.samples[topic] if w >= start]
+        require(len(sample) >= 3, f"{topic} 收到不足三个样本")
+        walls, stamps = zip(*sample)
+        require(stamps[-1] > stamps[0] and all(b >= a for a, b in zip(stamps, stamps[1:])),
+                f"{topic} 时间戳异常")
+        rates[topic] = {"n": len(sample), "wall_hz": (len(sample)-1)/(walls[-1]-walls[0]),
+                        "sim_hz": (len(sample)-1)/(stamps[-1]-stamps[0])}
+    return {"rates": rates, "clock_rtf": (node.clock-sim_start)/(time.monotonic()-start),
+            "image_payload_MB_s": rates["/camera/image_raw"]["wall_hz"] *
+                                  len(node.latest["/camera/image_raw"].data) / 1e6}
+
+
+def validate_sensors(node, result):
+    image = node.latest["/camera/image_raw"]
+    info = node.latest["/camera/camera_info"]
+    require((image.width, image.height, image.encoding) == (640, 480, "rgb8"), "RGB 格式或尺寸异常")
+    require(image.step == 640*3 and len(image.data) == image.step*480, "RGB 数据长度异常")
+    require(len(set(image.data[::59])) > 8, "渲染图像纹理不足")
+    require((info.width, info.height) == (640, 480) and 450 < info.k[0] < 650 and
+            450 < info.k[4] < 650 and 310 <= info.k[2] <= 330 and 230 <= info.k[5] <= 250,
+            f"内参异常 {info.k}")
+    scan = node.latest["/scan"]
+    hits = [r for r in scan.ranges if math.isfinite(r) and scan.range_min <= r <= scan.range_max]
+    require(len(scan.ranges) == 360 and abs(scan.angle_increment*360 - math.tau) < 0.03
+            and abs(scan.range_min - 0.12) < 0.001 and abs(scan.range_max - 8.0) < 0.01
+            and len(hits) > 90 and max(hits)-min(hits) > 0.5, "雷达角度、量程或障碍物数据异常")
+    imu = node.latest["/imu"]
+    q = imu.orientation
+    require(abs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1) < 0.03
+            and 9.3 < imu.linear_acceleration.z < 10.3, "静止 IMU 姿态或重力响应异常")
+    joints = node.latest["/joint_states"]
+    require(set(joints.name) == {"left_wheel_joint", "right_wheel_joint"} and
+            len(joints.position) == len(joints.velocity) == 2, "双轮状态不完整")
+    frames = {"/camera/image_raw": "camera_optical_frame", "/camera/camera_info": "camera_optical_frame",
+              "/scan": "laser_link", "/imu": "imu_link", "/odom": "odom"}
+    for topic, frame in frames.items():
+        msg = node.latest[topic]
+        require(msg.header.frame_id == frame, f"{topic} frame_id={msg.header.frame_id}，预期 {frame}")
+        require(abs(seconds(msg.header.stamp) - node.clock) < 0.65, f"{topic} 偏离 /clock")
+    require(node.latest["/odom"].child_frame_id == "base_link", "odom child_frame_id 异常")
+    for topic, target in {"/camera/image_raw": 10, "/camera/camera_info": 10, "/scan": 10,
+                          "/imu": 50, "/odom": 30}.items():
+        hz = result["rates"][topic]["sim_hz"]
+        require(target * 0.65 <= hz <= target * 1.18, f"{topic} 仿真秒频率 {hz:.2f}")
+    result.update(camera_k=list(info.k), scan_hits=len(hits), scan_min_m=min(hits),
+                  imu_accel_z=imu.linear_acceleration.z,
+                  imu_gyro_covariance=list(imu.angular_velocity_covariance))
+
+
+def exercise(node, result):
+    require(node.stopped(), "启动时里程计报告运动")
+    start = node.pose()
+    before_image = bytes(node.latest["/camera/image_raw"].data[::113])
+    start_wall = time.monotonic()
+    node.until(lambda: node.latest["/odom"].twist.twist.linear.x > 0.04, 5, (0.12, 0.))
+    result["command_to_odom_ms"] = (time.monotonic()-start_wall)*1000
+    node.drive(1.0, (0.12, 0.))
+    x, y, head = node.pose()
+    result["forward_m"] = (x-start[0])*math.cos(start[2]) + (y-start[1])*math.sin(start[2])
+    require(result["forward_m"] > 0.07 and min(node.latest["/joint_states"].velocity) > 1,
+            "前进位移或轮速方向异常")
+    node.drive(1.0, (-0.10, 0.))
+    xr, yr, _ = node.pose()
+    result["reverse_m"] = (xr-x)*math.cos(head) + (yr-y)*math.sin(head)
+    require(result["reverse_m"] < -0.05, "后退位移异常")
+    node.drive(0.4, (0., 0.))
+    require(node.stopped(), "零指令后仍运动")
+    for sign in (1, -1):
+        heading = node.pose()[2]
+        node.drive(1.0, (0., sign*0.55))
+        delta = angle_delta(heading, node.pose()[2])
+        gyro = node.latest["/imu"].angular_velocity.z
+        result["left_rad" if sign == 1 else "right_rad"] = delta
+        require(delta*sign > 0.3 and gyro*sign > 0.25, f"旋转方向或 IMU 反馈异常 {delta}, {gyro}")
+        if sign == 1:
+            require(before_image != bytes(node.latest["/camera/image_raw"].data[::113]),
+                    "转向前后的图像完全相同")
+    # 保持运动后静默；不发送零速，观测墙钟看门狗的端到端响应。
+    node.drive(0.6, (0.12, 0.))
+    silence = node.last_send_wall
+    node.until(node.stopped, 2.5)
+    result["silence_to_odom_stop_ms"] = (time.monotonic()-silence)*1000
+    after = node.pose()
+    node.drive(0.35)
+    require(math.dist(node.pose()[:2], after[:2]) < 0.015, "超时后发生位移")
+    node.drive(0.4, (0.1, 0.))
+    require(node.latest["/odom"].twist.twist.linear.x > 0.06, "新指令未恢复控制")
+    node.drive(0.4, (0., 0.))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--timeout", type=float, default=75)
+    parser.add_argument("--json", type=Path)
+    opts, ros_args = parser.parse_known_args()
+    rclpy.init(args=ros_args)
+    node = MockBoard()
+    result = {}
+    try:
+        node.ready(opts.timeout)
+        node.drive(1.5)  # 等待渲染管线和 DDS 接收队列稳定，再开始统计。
+        result.update(measure(node))
+        validate_sensors(node, result)
+        exercise(node, result)
+        result["passed"] = True
+    finally:
+        node.publish()
+        if opts.json:
+            opts.json.write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result, indent=2), flush=True)
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

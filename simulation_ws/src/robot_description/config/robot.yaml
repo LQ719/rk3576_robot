@@ -1,0 +1,33 @@
+# 米、千克、弧度。base_link 原点在驱动轮轴中点的地面投影。
+body_length: 0.35
+body_width: 0.28
+body_height: 0.12
+body_z: 0.107
+body_com_x: -0.032
+body_mass: 3.0
+wheel_radius: 0.05
+wheel_width: 0.035
+wheel_separation: 0.32
+wheel_mass: 0.18
+wheel_mu: 1.0
+caster_radius: 0.028
+caster_x: -0.14
+caster_mass: 0.045
+caster_mu: 0.015
+spawn_clearance: 0.003
+camera_xyz: "0.157 0 0.197"
+camera_lens_x: 0.017
+laser_xyz: "0.015 0 0.238"
+imu_xyz: "-0.03 0 0.138"
+camera_width: 640
+camera_height: 480
+camera_fps: 10
+camera_hfov: 1.0471975512
+laser_samples: 360
+laser_hz: 10
+laser_min: 0.12
+laser_max: 8.0
+imu_hz: 50
+gyro_stddev: 0.002
+accel_stddev: 0.02
+odom_hz: 30

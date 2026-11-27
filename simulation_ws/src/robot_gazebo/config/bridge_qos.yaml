@@ -1,0 +1,22 @@
+sim_bridge:
+  ros__parameters:
+    # Humble 的桥从 ROS 参数读取 QoS overrides，桥规则 YAML 只负责类型、方向和深度。
+    qos_overrides:
+      /camera/image_raw:
+        publisher:
+          reliability: best_effort
+      /camera/camera_info:
+        publisher:
+          reliability: best_effort
+      /scan:
+        publisher:
+          reliability: best_effort
+      /imu:
+        publisher:
+          reliability: best_effort
+      /clock:
+        publisher:
+          reliability: best_effort
+      /sim/cmd_vel_safe:
+        subscription:
+          reliability: reliable

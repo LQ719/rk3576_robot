@@ -1,0 +1,13 @@
+/.work/
+/.run/
+**/build/
+**/install/
+**/log/
+__pycache__/
+*.py[cod]
+*.bag
+*.db3
+*.mcap
+.env
+*.key
+*.pem

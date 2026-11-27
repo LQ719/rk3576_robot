@@ -1,0 +1,8 @@
+control_guard:
+  ros__parameters:
+    max_linear: 0.30
+    max_angular: 1.0
+    output_hz: 20.0
+    timeout_ms: 500
+    clock_stall_ms: 250
+    reset_sensor_max_age_ms: 500

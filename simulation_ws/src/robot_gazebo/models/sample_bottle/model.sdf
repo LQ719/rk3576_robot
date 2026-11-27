@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <model name="sample_bottle">
+    <static>true</static>
+    <link name="body">
+      <pose>0 0 0.095 0 0 0</pose>
+      <collision name="solid"><geometry><cylinder><radius>0.046</radius><length>0.19</length></cylinder></geometry></collision>
+      <visual name="surface"><geometry><cylinder><radius>0.046</radius><length>0.19</length></cylinder></geometry>
+        <material><ambient>0.08 0.52 0.31 1</ambient><diffuse>0.08 0.52 0.31 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="neck">
+      <pose>0 0 0.212 0 0 0</pose>
+      <collision name="solid"><geometry><cylinder><radius>0.024</radius><length>0.046</length></cylinder></geometry></collision>
+      <visual name="surface"><geometry><cylinder><radius>0.024</radius><length>0.046</length></cylinder></geometry>
+        <material><ambient>0.08 0.52 0.31 1</ambient><diffuse>0.08 0.52 0.31 1</diffuse></material>
+      </visual>
+    </link>
+    <link name="cap">
+      <pose>0 0 0.245 0 0 0</pose>
+      <collision name="solid"><geometry><cylinder><radius>0.027</radius><length>0.022</length></cylinder></geometry></collision>
+      <visual name="surface"><geometry><cylinder><radius>0.027</radius><length>0.022</length></cylinder></geometry>
+        <material><ambient>0.82 0.82 0.78 1</ambient><diffuse>0.82 0.82 0.78 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

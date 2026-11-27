@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# 每项独立检查，缺少一个命令仍会继续。
+cd "$(dirname "$0")/.."
+probe() {
+  printf '\n$'; printf ' %q' "$@"; printf '\n'
+  "$@" || printf '[未通过，退出码 %s]\n' "$?"
+}
+probe pwd
+probe cat /etc/os-release
+probe uname -a
+probe uname -m
+probe lscpu
+probe free -h
+probe df -h -x tmpfs -x devtmpfs
+for c in python3 gcc g++ cmake git; do probe "$c" --version; done
+probe ls /opt/ros
+[[ ! -r /opt/ros/humble/setup.bash ]] || source /opt/ros/humble/setup.bash
+for c in ros2 colcon ign; do probe command -v "$c"; done
+for v in ROS_DISTRO DISPLAY WAYLAND_DISPLAY; do probe printenv "$v"; done
+probe wslinfo --networking-mode
+probe cat /mnt/wslg/versions.txt
+probe timeout 15 glxinfo -B
+probe ign gazebo --versions
+probe ign sdf --versions
+probe ign sdf --help
+probe ros2 pkg executables ros_gz_sim
+probe dpkg-query -W libignition-gazebo6 libignition-sensors6 libsdformat12 ros-humble-ros-gz-bridge ros-humble-rviz2
+probe bash -c 'find /usr/lib -name "libignition-gazebo-*-system.so" | sort'
+mapfile -t packages < config/apt-packages.txt
+probe apt-cache policy "${packages[@]}"
