@@ -15,10 +15,12 @@ rk3576_robot/
 ├── docs/
 │   ├── evidence/
 │   │   ├── acceptance.json
+│   │   ├── customization.json
 │   │   ├── gazebo.png
 │   │   ├── rviz.png
 │   │   └── tf.pdf
 │   ├── architecture.md
+│   ├── customization.md
 │   ├── development_plan.md
 │   ├── environment.md
 │   ├── files.md
@@ -61,29 +63,17 @@ rk3576_robot/
 │       │   ├── config/
 │       │   │   ├── bridge.yaml
 │       │   │   ├── bridge_qos.yaml
+│       │   │   ├── indoor_lab.yaml
 │       │   │   └── lab_gui.config
 │       │   ├── launch/
 │       │   │   └── fortress.launch.py
-│       │   ├── models/
-│       │   │   ├── blue_chair/
-│       │   │   │   ├── model.config
-│       │   │   │   └── model.sdf
-│       │   │   ├── cabinet/
-│       │   │   │   ├── model.config
-│       │   │   │   └── model.sdf
-│       │   │   ├── lab_table/
-│       │   │   │   ├── model.config
-│       │   │   │   └── model.sdf
-│       │   │   ├── sample_bottle/
-│       │   │   │   ├── model.config
-│       │   │   │   └── model.sdf
-│       │   │   └── supply_crate/
-│       │   │       ├── model.config
-│       │   │       └── model.sdf
+│       │   ├── robot_gazebo/
+│       │   │   ├── __init__.py
+│       │   │   └── scene.py
 │       │   ├── scripts/
 │       │   │   └── spawn_robot.py
 │       │   ├── worlds/
-│       │   │   └── indoor_lab.sdf
+│       │   │   └── indoor_lab.sdf.in
 │       │   ├── CMakeLists.txt
 │       │   └── package.xml
 │       └── robot_sim_control/
@@ -100,6 +90,7 @@ rk3576_robot/
 │           └── package.xml
 ├── tests/
 │   ├── check_project.py
+│   ├── customization_checks.py
 │   ├── fault_checks.py
 │   ├── physics_checks.py
 │   └── runtime.py

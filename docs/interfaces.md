@@ -34,7 +34,7 @@ odom                          双轮积分的局部参考系
 
 /odom.header.frame_id 为 odom，child_frame_id 为 base_link。摄像头两种消息使用 camera_optical_frame，LaserScan 使用 laser_link，Imu 使用 imu_link。JointState 依靠关节名称。Gazebo 世界位置是物理真值，odom 在机器人起点建立局部坐标，碰撞和打滑时两者可分离。未来 SLAM Toolbox 或定位节点独占 map → odom。[REP-103](https://www.ros.org/reps/rep-0103.html) · [REP-105](https://www.ros.org/reps/rep-0105.html)
 
-/clock 取自所选世界。板上处理仿真数据的节点也设 use_sim_time=true。控制保护使用 steady_clock 定时。相机为 640×480、水平视场约 60°。雷达每圈 360 个独立角度，从 −180° 到 +179°，间隔 1°。IMU 三轴角速度和线加速度的模拟高斯噪声标准差分别为 0.002 rad/s 和 0.02 m/s²。保留桥接原始协方差，Imu 中全零矩阵按 ROS 约定表示未知。真实测量精度需要独立标定。
+/clock 取自所选世界。板上处理仿真数据的节点也设 use_sim_time=true。控制保护使用 steady_clock 定时。默认相机为 640×480、水平视场约 60°。默认雷达每圈 360 个独立角度，从 −180° 到 +179°，间隔 1°。IMU 三轴角速度和线加速度的模拟高斯噪声标准差分别为 0.002 rad/s 和 0.02 m/s²。保留桥接原始协方差，Imu 中全零矩阵按 ROS 约定表示未知。真实测量精度需要独立标定。修改测量参数后，板端可按 CameraInfo 和 LaserScan 的实际字段处理数据。[传感器参数](customization.md)
 
 ## 联调检查
 

@@ -20,21 +20,28 @@ def package(name):
 
 def setup(context):
     description = package("robot_description")
-    model = xacro.process_file(str(description / "urdf/robot.urdf.xacro")).toxml()
+    override = LaunchConfiguration("robot_config").perform(context)
+    robot_file = str(Path(override).expanduser().resolve(strict=True)) if override else ""
+    model = xacro.process_file(str(description / "urdf/robot.urdf.xacro"),
+                               mappings={"robot_config": robot_file}).toxml()
+    mechanical = yaml.safe_load((description / "config/robot.yaml").read_text())
+    if robot_file:
+        mechanical.update(yaml.safe_load(Path(robot_file).read_text()))
+    control = Path(LaunchConfiguration("control_config").perform(context)).expanduser().resolve(strict=True)
     sim = IfCondition(LaunchConfiguration("use_sim_time")).evaluate(context)
     params = {"use_sim_time": sim}
     rsp = Node(package="robot_state_publisher", executable="robot_state_publisher",
                parameters=[dict(params, robot_description=model, publish_frequency=30.0)],
                output="screen")
     guard = Node(package="robot_sim_control", executable="control_guard", name="control_guard",
-                 parameters=[str(package("robot_sim_control") / "config/control.yaml"), params],
+                 parameters=[str(control), params],
                  output="screen")
     rviz = Node(package="rviz2", executable="rviz2", name="rviz2",
                 arguments=["-d", str(package("robot_bringup") / "rviz/lab.rviz")],
                 parameters=[params], condition=IfCondition(LaunchConfiguration("rviz")), output="screen")
-    launch_args = {k: LaunchConfiguration(k) for k in ("world", "gui", "render_mode", "use_sim_time",
+    launch_args = {k: LaunchConfiguration(k) for k in ("world", "scene_config", "gui", "render_mode", "use_sim_time",
                                                         "spawn_x", "spawn_y", "spawn_yaw")}
-    launch_args["spawn_z"] = str(yaml.safe_load((description / "config/robot.yaml").read_text())["spawn_clearance"])
+    launch_args["spawn_z"] = str(mechanical["spawn_clearance"])
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(package("robot_gazebo") / "launch/fortress.launch.py")),
         launch_arguments=launch_args.items())
@@ -50,8 +57,9 @@ def setup(context):
 
 
 def generate_launch_description():
-    defaults = {"render_mode": "auto", "gui": "true", "rviz": "true", "use_sim_time": "true", "spawn_x": "-3.4",
-                "spawn_y": "0", "spawn_yaw": "0",
-                "world": str(package("robot_gazebo") / "worlds/indoor_lab.sdf")}
+    defaults = {"render_mode": "auto", "gui": "true", "rviz": "true", "use_sim_time": "true",
+                "spawn_x": "", "spawn_y": "", "spawn_yaw": "", "world": "", "robot_config": "",
+                "scene_config": str(package("robot_gazebo") / "config/indoor_lab.yaml"),
+                "control_config": str(package("robot_sim_control") / "config/control.yaml")}
     return LaunchDescription([DeclareLaunchArgument(k, default_value=v) for k, v in defaults.items()]
                              + [OpaqueFunction(function=setup)])

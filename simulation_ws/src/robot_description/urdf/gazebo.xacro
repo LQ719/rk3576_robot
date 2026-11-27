@@ -6,6 +6,15 @@
     <z><noise type="gaussian"><mean>0</mean><stddev>${sigma}</stddev></noise></z>
   </xacro:macro>
   <xacro:macro name="fortress_systems">
+    <xacro:unless value="${python.type(p.laser_samples) == int and p.laser_samples >= 2 and 0 &lt; p.laser_fov &lt;= 2*pi and 0 &lt;= p.laser_min &lt; p.laser_max and p.laser_resolution > 0}">
+      ${xacro.fatal('雷达至少两束，视场在 (0, 2π]，请核对量程与距离分辨率')}
+    </xacro:unless>
+    <xacro:unless value="${python.type(p.camera_width) == int and python.type(p.camera_height) == int and min(p.camera_width, p.camera_height) > 0 and 0 &lt; p.camera_near &lt; p.camera_far and 0 &lt; p.camera_hfov &lt; pi}">
+      ${xacro.fatal('请核对相机像素尺寸、水平视场与裁剪面')}
+    </xacro:unless>
+    <xacro:unless value="${min(p.camera_fps, p.laser_hz, p.imu_hz, p.odom_hz) > 0 and min(p.gyro_stddev, p.accel_stddev) >= 0}">
+      ${xacro.fatal('发布频率须为正数，IMU 噪声标准差须非负')}
+    </xacro:unless>
     <gazebo reference="camera_link">
       <sensor name="front_rgb" type="camera">
         <pose>${p.camera_lens_x} 0 0 0 0 0</pose>
@@ -13,7 +22,7 @@
         <ignition_frame_id>camera_optical_frame</ignition_frame_id>
         <camera><horizontal_fov>${p.camera_hfov}</horizontal_fov>
           <image><width>${p.camera_width}</width><height>${p.camera_height}</height><format>R8G8B8</format></image>
-          <clip><near>0.04</near><far>12</far></clip>
+          <clip><near>${p.camera_near}</near><far>${p.camera_far}</far></clip>
         </camera>
       </sensor>
     </gazebo>
@@ -22,8 +31,10 @@
         <always_on>true</always_on><update_rate>${p.laser_hz}</update_rate><topic>/scan</topic>
         <ignition_frame_id>laser_link</ignition_frame_id>
         <lidar><scan><horizontal><samples>${p.laser_samples}</samples><resolution>1</resolution>
-          <min_angle>${-pi}</min_angle><max_angle>${pi - 2*pi/p.laser_samples}</max_angle>
-        </horizontal></scan><range><min>${p.laser_min}</min><max>${p.laser_max}</max><resolution>0.01</resolution></range></lidar>
+          <!-- 整圆去掉重复的末束，扇区则包含两个端点。 -->
+          <min_angle>${p.laser_angle_min}</min_angle>
+          <max_angle>${p.laser_angle_min + p.laser_fov * (1 - 1/p.laser_samples if math.isclose(p.laser_fov, 2*pi, rel_tol=1e-12) else 1)}</max_angle>
+        </horizontal></scan><range><min>${p.laser_min}</min><max>${p.laser_max}</max><resolution>${p.laser_resolution}</resolution></range></lidar>
       </sensor>
     </gazebo>
     <gazebo reference="imu_link">

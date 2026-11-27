@@ -12,7 +12,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile, qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan
 
@@ -48,7 +48,8 @@ class MockBoard(Node):
         for topic, cls in TYPES.items():
             self.create_subscription(cls, topic, lambda msg, t=topic: self.receive(t, msg),
                                      qos_profile_sensor_data)
-        self.create_subscription(Clock, "/clock", self.receive_clock, qos_profile_sensor_data)
+        self.create_subscription(Clock, "/clock", self.receive_clock,
+                                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
         self.cmd = self.create_publisher(Twist, "/cmd_vel", QoSProfile(depth=1))
 
     def receive(self, topic, msg):
@@ -83,9 +84,11 @@ class MockBoard(Node):
         self.until(lambda: time.monotonic() >= end, duration + 2, cmd)
 
     def drive(self, duration, cmd=None):
-        # 同步服务和外部调试命令可能阻塞本线程。用新到的时钟样本建立本次运动起点。
+        # 先消费可能积压的最后一帧，再等时钟实际前进，避免把同步服务期间的时间计作运动。
         last = self.clock
         self.until(lambda: self.clock != last, 5, cmd)
+        latest = self.clock
+        self.until(lambda: self.clock > latest, 5, cmd)
         end = self.clock + duration
         self.until(lambda: self.clock >= end, max(12, duration * 8), cmd)
 
@@ -120,20 +123,26 @@ def measure(node):
                                   len(node.latest["/camera/image_raw"].data) / 1e6}
 
 
-def validate_sensors(node, result):
+def validate_sensors(node, result, p):
+    width, height = p["camera_width"], p["camera_height"]
+    focal = width/(2*math.tan(p["camera_hfov"]/2))
     image = node.latest["/camera/image_raw"]
     info = node.latest["/camera/camera_info"]
-    require((image.width, image.height, image.encoding) == (640, 480, "rgb8"), "RGB 格式或尺寸异常")
-    require(image.step == 640*3 and len(image.data) == image.step*480, "RGB 数据长度异常")
+    require((image.width, image.height, image.encoding) == (width, height, "rgb8"), "RGB 格式或尺寸异常")
+    require(image.step == width*3 and len(image.data) == image.step*height, "RGB 数据长度异常")
     require(len(set(image.data[::59])) > 8, "渲染图像纹理不足")
-    require((info.width, info.height) == (640, 480) and 450 < info.k[0] < 650 and
-            450 < info.k[4] < 650 and 310 <= info.k[2] <= 330 and 230 <= info.k[5] <= 250,
-            f"内参异常 {info.k}")
+    require((info.width, info.height) == (width, height) and
+            all(math.isclose(info.k[i], focal, rel_tol=0.03) for i in (0, 4)) and
+            abs(info.k[2]-width/2) <= 1 and abs(info.k[5]-height/2) <= 1, f"内参异常 {info.k}")
     scan = node.latest["/scan"]
     hits = [r for r in scan.ranges if math.isfinite(r) and scan.range_min <= r <= scan.range_max]
-    require(len(scan.ranges) == 360 and abs(scan.angle_increment*360 - math.tau) < 0.03
-            and abs(scan.range_min - 0.12) < 0.001 and abs(scan.range_max - 8.0) < 0.01
-            and len(hits) > 90 and max(hits)-min(hits) > 0.5, "雷达角度、量程或障碍物数据异常")
+    count, fov = p["laser_samples"], p["laser_fov"]
+    step = fov/(count if math.isclose(fov, math.tau, rel_tol=1e-12) else count-1)
+    require(len(scan.ranges) == count and abs(scan.angle_increment-step) < 1e-5
+            and abs(scan.angle_min-p["laser_angle_min"]) < 1e-5
+            and abs(scan.angle_max-(p["laser_angle_min"]+step*(count-1))) < 1e-5
+            and abs(scan.range_min-p["laser_min"]) < 0.001 and abs(scan.range_max-p["laser_max"]) < 0.01
+            and len(hits) > count/4 and max(hits)-min(hits) > 0.5, "雷达角度、量程或障碍物数据异常")
     imu = node.latest["/imu"]
     q = imu.orientation
     require(abs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1) < 0.03
@@ -148,8 +157,8 @@ def validate_sensors(node, result):
         require(msg.header.frame_id == frame, f"{topic} frame_id={msg.header.frame_id}，预期 {frame}")
         require(abs(seconds(msg.header.stamp) - node.clock) < 0.65, f"{topic} 偏离 /clock")
     require(node.latest["/odom"].child_frame_id == "base_link", "odom child_frame_id 异常")
-    for topic, target in {"/camera/image_raw": 10, "/camera/camera_info": 10, "/scan": 10,
-                          "/imu": 50, "/odom": 30}.items():
+    for topic, target in {"/camera/image_raw": p["camera_fps"], "/camera/camera_info": p["camera_fps"],
+                          "/scan": p["laser_hz"], "/imu": p["imu_hz"], "/odom": p["odom_hz"]}.items():
         hz = result["rates"][topic]["sim_hz"]
         require(target * 0.65 <= hz <= target * 1.18, f"{topic} 仿真秒频率 {hz:.2f}")
     result.update(camera_k=list(info.k), scan_hits=len(hits), scan_min_m=min(hits),
@@ -202,7 +211,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--timeout", type=float, default=75)
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--robot-config", type=Path, help="机器人 YAML，可覆盖工程默认值")
     opts, ros_args = parser.parse_known_args()
+    local = Path(__file__).resolve().parents[1] / "simulation_ws/src/robot_description/config/robot.yaml"
+    if local.is_file() or opts.robot_config:
+        import yaml  # 单文件板端默认验收仍只依赖 ROS 和 Python 标准库。
+    if local.is_file():
+        expected = yaml.safe_load(local.read_text())
+    else:
+        # 单文件复制到开发板时仍可独立验收出厂接口，无需安装电脑端描述包。
+        expected = dict(camera_width=640, camera_height=480, camera_hfov=math.pi/3, camera_fps=10,
+                        laser_samples=360, laser_fov=math.tau, laser_angle_min=-math.pi,
+                        laser_min=0.12, laser_max=8., laser_hz=10, imu_hz=50, odom_hz=30)
+    if opts.robot_config:
+        expected.update(yaml.safe_load(opts.robot_config.read_text()))
     rclpy.init(args=ros_args)
     node = MockBoard()
     result = {}
@@ -210,7 +232,7 @@ def main():
         node.ready(opts.timeout)
         node.drive(1.5)  # 等待渲染管线和 DDS 接收队列稳定，再开始统计。
         result.update(measure(node))
-        validate_sensors(node, result)
+        validate_sensors(node, result, expected)
         exercise(node, result)
         result["passed"] = True
     finally:

@@ -13,15 +13,17 @@ import sys
 import time
 import uuid
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def simulation(out, label, gui=False):
+def simulation(out, label, gui=False, launch_args=()):
     env = dict(os.environ, IGN_PARTITION="rk3576_test_"+uuid.uuid4().hex,
                ROS_DOMAIN_ID=str(random.SystemRandom().randrange(31, 92)), ROS_LOCALHOST_ONLY="1")
     cmd = ["ros2", "launch", "robot_bringup", "simulation.launch.py",
-           "gui:="+str(gui).lower(), "rviz:="+str(gui).lower()]
+           "gui:="+str(gui).lower(), "rviz:="+str(gui).lower(), *launch_args]
     with (out / (label+".log")).open("w") as log:
         proc = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
@@ -67,9 +69,10 @@ def diagnostics(out, env):
         if res.returncode:
             raise RuntimeError(f"{args}: {res.stderr}")
         return res.stdout
+    world = yaml.safe_load((ROOT / "simulation_ws/src/robot_gazebo/config/indoor_lab.yaml").read_text())["name"]
     types = {"/model/rk_rover/cmd_vel": "Twist", "/camera/image_raw": "Image",
              "/camera/camera_info": "CameraInfo", "/scan": "LaserScan", "/imu": "IMU",
-             "/odom": "Odometry", "/joint_states": "Model", "/world/indoor_lab/clock": "Clock",
+             "/odom": "Odometry", "/joint_states": "Model", f"/world/{world}/clock": "Clock",
              "/model/rk_rover/odom_tf": "Pose_V"}
     topics = get(["ign", "topic", "-l"])
     outputs = [topics]
@@ -79,7 +82,7 @@ def diagnostics(out, env):
             raise RuntimeError(f"{topic}: {info}")
         outputs.append(topic+"\n"+info)
     (out / "transport.txt").write_text("\n".join(outputs))
-    stats = get(["ign", "topic", "-e", "-n", "1", "-t", "/world/indoor_lab/stats"])
+    stats = get(["ign", "topic", "-e", "-n", "1", "-t", f"/world/{world}/stats"])
     (out / "world-stats.txt").write_text(stats)
     import re
     match = re.search(r"real_time_factor:\s*([0-9.eE+-]+)", stats)
@@ -132,8 +135,14 @@ def main():
                 if proc_stats(env["IGN_PARTITION"])[2]:
                     raise RuntimeError("关键进程退出后仍有本轮进程存活")
         record("fault_"+target, fault)
+    def customized():
+        from customization_checks import write_profiles
+        with simulation(out, "customized-simulation", launch_args=write_profiles(out)) as (_, env):
+            run([sys.executable, str(ROOT / "tests/customization_checks.py"), "--json",
+                 str(out/"customization.json")], env, out/"customization.log", 110)
+    record("customization", customized)
     (out / "summary.json").write_text(json.dumps(results, ensure_ascii=False, indent=2)+"\n")
-    return 0 if len(results) == 5 and all(v == "PASS" for v in results.values()) else 1
+    return 0 if len(results) == 6 and all(v == "PASS" for v in results.values()) else 1
 
 
 if __name__ == "__main__":

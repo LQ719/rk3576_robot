@@ -13,6 +13,7 @@ import sys
 import time
 
 import rclpy
+import yaml
 from geometry_msgs.msg import Twist
 from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
 from rclpy.time import Time
@@ -41,8 +42,8 @@ def pose():
     raise RuntimeError("连续两次无法读取 Gazebo 物理位姿")
 
 
-def service(name, reqtype, request):
-    result = ign("service", "-s", "/world/indoor_lab/"+name, "--reqtype", "ignition.msgs."+reqtype,
+def service(world, name, reqtype, request):
+    result = ign("service", "-s", f"/world/{world}/"+name, "--reqtype", "ignition.msgs."+reqtype,
                  "--reptype", "ignition.msgs.Boolean", "--timeout", "2500", "--req", request)
     require("data: true" in result, f"{name} 请求失败 {result}")
 
@@ -79,6 +80,11 @@ def keyboard_check(node):
 
 
 def physics(node, result, expect_gui=False):
+    packages = Path(__file__).resolve().parents[1] / "simulation_ws/src"
+    scene = yaml.safe_load((packages / "robot_gazebo/config/indoor_lab.yaml").read_text())
+    robot = yaml.safe_load((packages / "robot_description/config/robot.yaml").read_text())
+    guard = yaml.safe_load((packages / "robot_sim_control/config/control.yaml").read_text())["control_guard"]["ros__parameters"]
+    world = scene["name"]
     tf = Buffer(node=node)
     listener = TransformListener(tf, node)
     safe = []
@@ -86,9 +92,9 @@ def physics(node, result, expect_gui=False):
                              lambda m: safe.append((time.monotonic(), m.linear.x, m.angular.z)), 5)
     node.wait_wall(1.0)
     safe.clear()
-    node.wait_wall(1.5)
+    node.wait_wall(max(1.5, 4/guard["output_hz"]))
     result["safe_output_wall_hz"] = (len(safe)-1)/(safe[-1][0]-safe[0][0]) if len(safe) > 1 else 0
-    require(17 < result["safe_output_wall_hz"] < 23, f"保护输出频率异常 {result}")
+    require(0.85*guard["output_hz"] < result["safe_output_wall_hz"] < 1.15*guard["output_hz"], f"保护输出频率异常 {result}")
     if expect_gui:
         def rviz_subscribed():
             return all(any(s.node_name == "rviz2" for s in node.get_subscriptions_info_by_topic(t))
@@ -133,12 +139,21 @@ def physics(node, result, expect_gui=False):
                               "left_yaw": angle_delta(reverse[5], turned[5]),
                               "right_yaw": angle_delta(turned[5], right[5])}
     m = result["world_motion"]
-    require(m["forward_x"] > 0.055 and m["reverse_x"] < -0.05 and
+    def along_heading(start, end):
+        return (end[0]-start[0])*math.cos(start[5]) + (end[1]-start[1])*math.sin(start[5])
+    require(along_heading(b, forward) > 0.055 and along_heading(forward, reverse) < -0.05 and
             m["left_yaw"] > 0.18 and m["right_yaw"] < -0.18, f"物理运动方向/幅度异常 {m}")
     node.wait_wall(0.2)
     result["keyboard_forward_mps"] = keyboard_check(node)
-    node.drive(0.3, (3., -4.))
-    require(safe[-1][1:] == (0.3, -1.), f"限幅错误 {safe[-1]}")
+    limits = (guard["max_linear"], -guard["max_angular"])
+    excess = (3*limits[0], 4*limits[1])
+    first = len(safe)
+    node.until(lambda: len(safe) > first and safe[-1][1:] == limits, 3, excess)
+    node.drive(0.3, excess)
+    require(safe[-1][1:] == limits, f"限幅错误 {safe[-1]}")
+    require(all(abs(v) <= limits[0] and abs(w) <= -limits[1] for _, v, w in safe[first:]),
+            "限幅观测窗口出现越界输出")
+    result["safe_limits"] = list(safe[-1][1:])
     # 检测未使用的 Twist 分量中的 NaN，也须立即停车。
     invalid = Twist()
     invalid.angular.x = math.nan
@@ -150,41 +165,49 @@ def physics(node, result, expect_gui=False):
     node.until(lambda: safe[-1][1:] == (0., 0.), 0.4)
     result["invalid_values_rejected"] = ["NaN", "Inf"]
     node.drive(0.5, (0.15, 0.))
-    service("control", "WorldControl", "pause: true")
+    service(world, "control", "WorldControl", "pause: true")
     node.wait_wall(0.7, (0.15, 0.))
     paused = node.clock
     node.wait_wall(0.20, (0.15, 0.))
     require(node.clock == paused and safe[-1][1:] == (0., 0.), "暂停时仍允许速度")
     paused_pose = pose()
-    service("control", "WorldControl", "pause: false")
+    service(world, "control", "WorldControl", "pause: false")
     node.drive(0.5)
     require(node.stopped() and math.dist(pose()[:2], paused_pose[:2]) < 0.015, "恢复时执行了旧指令")
     node.until(lambda: node.latest["/odom"].twist.twist.linear.x > 0.06, 3, (0.10, 0.))
     result["resumed_new_cmd_mps"] = node.latest["/odom"].twist.twist.linear.x
     node.drive(0.35, (0., 0.))
     # 将本测试实例移至东墙前，保持前进指令并从物理引擎读取真实位姿。
-    service("set_pose", "Pose", 'name: "rk_rover" position: {x: 4.52 y: 0 z: 0.003} orientation: {w: 1}')
+    contact_x = scene["floor"]["size"][0]/2 - scene["walls"]["thickness"] - robot["body_length"]/2
+    service(world, "set_pose", "Pose", f'name: "rk_rover" position: {{x: {contact_x-0.205} y: 0 '
+            f'z: {robot["spawn_clearance"]}}} orientation: {{w: 1}}')
     node.drive(2.0, (0.25, 0.))
     wall = pose()
     node.drive(0.8, (0.25, 0.))
     wall2 = pose()
-    require(4.67 < wall[0] < 4.78 and abs(wall[0]-wall2[0]) < 0.035,
+    require(abs(wall[0]-contact_x) < 0.055 and abs(wall[0]-wall2[0]) < 0.035,
             f"未在东墙前保持接触 {wall} {wall2}")
     result["wall_contact_x"] = [wall[0], wall2[0]]
     # 退离墙壁，在运动中使仿真时钟回拨。观察新的输出和物理位置。
+    # 真值查询是阻塞调用，需要确认保护节点已经执行本轮后退指令，再测回拨。
+    reverse_start = time.monotonic()
+    node.until(lambda: safe[-1][0] >= reverse_start and safe[-1][1] < -0.1,
+               4, (-0.14, 0.))
     node.drive(0.6, (-0.14, 0.))
     old_clock = node.clock
     before = node.clock_resets
     require(safe[-1][1] < -0.1, "回拨前机器人须处于受控后退状态")
     # 异步请求重置，等待服务发现期间继续发送。可区分回拨停车与普通 500 ms 超时。
     with subprocess.Popen(
-            ["ign", "service", "-s", "/world/indoor_lab/control", "--reqtype", "ignition.msgs.WorldControl",
+            ["ign", "service", "-s", f"/world/{world}/control", "--reqtype", "ignition.msgs.WorldControl",
              "--reptype", "ignition.msgs.Boolean", "--timeout", "2500", "--req",
              "reset: {time_only: true} pause: false"], stdout=subprocess.PIPE, text=True) as reset:
         node.until(lambda: node.clock_resets > before, 6, (-0.14, 0.))
         reset_seen = time.monotonic()
-        # Humble 的 Python Buffer 由使用者在仿真时间回拨时清理上一轮动态 TF。
+        # 回拨前在 DDS 中排队的动态 TF 也属于旧时刻。重新订阅易失话题并清空缓存。
+        listener.unregister()
         tf.clear()
+        listener = TransformListener(tf, node)
         node.until(lambda: safe[-1][1:] == (0., 0.), 0.35)
         result["rewind_to_safe_zero_ms"] = (time.monotonic()-reset_seen)*1000
         reply, _ = reset.communicate(timeout=4)
@@ -193,8 +216,13 @@ def physics(node, result, expect_gui=False):
     after = pose()
     node.drive(0.5)
     require(math.dist(after[:2], pose()[:2]) < 0.015, "时钟回拨后继续执行旧指令")
-    transform = tf.lookup_transform("odom", "base_link", Time())
-    require(abs(seconds(transform.header.stamp)-node.clock) < 0.4, "回拨后无本轮动态 TF")
+    def current_tf():
+        if not tf.can_transform("odom", "base_link", Time()):
+            return False
+        stamp = seconds(tf.lookup_transform("odom", "base_link", Time()).header.stamp)
+        result["rewind_tf_and_clock_s"] = [stamp, node.clock]
+        return abs(stamp-node.clock) < 0.4
+    node.until(current_tf, 3)
     result["sensor_stamps_after_rewind"] = {name: seconds(msg.header.stamp)
                                             for name, msg in node.latest.items()}
     result["clock_after_rewind"] = node.clock

@@ -1,11 +1,29 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rk_rover">
-  <xacro:property name="p" value="${xacro.load_yaml('../config/robot.yaml')}"/>
+  <xacro:arg name="robot_config" default=""/>
+  <xacro:property name="defaults" value="${xacro.load_yaml('../config/robot.yaml')}"/>
+  <xacro:property name="custom" value="${xacro.load_yaml(xacro.arg('robot_config')) if xacro.arg('robot_config') else dict()}"/>
+  <xacro:if value="${bool(custom.keys() - defaults.keys())}">${xacro.fatal('未知机器人配置键', custom.keys() - defaults.keys())}</xacro:if>
+  <xacro:property name="p" value="${xacro.dotify(defaults | custom)}"/>
+  <xacro:unless value="${0 &lt; p.body_height/2 &lt; p.body_z and 0 &lt; p.body_width &lt;= p.wheel_separation-p.wheel_width}">
+    ${xacro.fatal('底盘需要离地，驱动轮内侧间距必须容纳底盘')}
+  </xacro:unless>
+  <xacro:unless value="${min(p.body_length, p.body_mass, p.wheel_radius, p.wheel_width, p.wheel_mass, p.wheel_effort, p.wheel_velocity, p.caster_radius, p.caster_mass, p.camera_mass, p.laser_mass, p.laser_radius, p.laser_height, p.imu_mass) > 0 and min(p.spawn_clearance, p.wheel_mu, p.caster_mu) >= 0}">
+    ${xacro.fatal('机械尺寸、质量和关节上限须为正数，摩擦和离地间隙须非负')}
+  </xacro:unless>
   <xacro:include filename="gazebo.xacro"/>
-  <material name="teal"><color rgba="0.055 0.35 0.39 1"/></material>
-  <material name="rubber"><color rgba="0.055 0.063 0.075 1"/></material>
-  <material name="alloy"><color rgba="0.68 0.72 0.73 1"/></material>
-  <material name="amber"><color rgba="1 0.56 0.08 1"/></material>
+  <!-- 内联 RGBA 也可让 Fortress 的 URDF 转换器读取同一连杆的第 2 个及后续 visual。 -->
+  <xacro:property name="colors" value="${dict(teal=p.body_rgba, rubber=p.wheel_rgba, alloy=p.metal_rgba, amber=p.accent_rgba)}"/>
+  <xacro:macro name="check_vector" params="label text count color:=False">
+    <xacro:property name="v" value="${list(map(float, text.split()))}"/>
+    <xacro:unless value="${len(v) == count and python.all(map(math.isfinite, v)) and (not color or (min(v) >= 0 and max(v) &lt;= 1))}">
+      ${xacro.fatal(label, '分量个数、取值或范围错误', text)}
+    </xacro:unless>
+  </xacro:macro>
+  <xacro:macro name="paint" params="name">
+    <xacro:check_vector label="${name}" text="${colors[name]}" count="4" color="${True}"/>
+    <material name="${name}"><color rgba="${colors[name]}"/></material>
+  </xacro:macro>
 
   <xacro:macro name="box_inertia" params="m x y z xyz">
     <inertial><origin xyz="${xyz}"/><mass value="${m}"/>
@@ -13,14 +31,31 @@
     </inertial>
   </xacro:macro>
   <xacro:macro name="box_visual" params="xyz size color">
-    <visual><origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry><material name="${color}"/></visual>
+    <visual><origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry><xacro:paint name="${color}"/></visual>
+  </xacro:macro>
+  <xacro:macro name="box_link" params="name size m color">
+    <xacro:unless value="${len(size) == 3 and min(size) > 0}">${xacro.fatal(name, '需要三个正的外形尺寸')}</xacro:unless>
+    <link name="${name}">
+      <xacro:box_inertia m="${m}" x="${size[0]}" y="${size[1]}" z="${size[2]}" xyz="0 0 0"/>
+      <xacro:box_visual xyz="0 0 0" size="${size[0]} ${size[1]} ${size[2]}" color="${color}"/>
+      <collision><geometry><box size="${size[0]} ${size[1]} ${size[2]}"/></geometry></collision>
+    </link>
+  </xacro:macro>
+  <xacro:property name="deck_z" value="${p.body_z + p.body_height/2}"/>
+  <xacro:macro name="mount_post" params="xyz width depth">
+    <xacro:property name="point" value="${list(map(float, xyz.split()))}"/>
+    <xacro:if value="${point[2] > deck_z}">
+      <xacro:box_visual xyz="${point[0]} ${point[1]} ${(point[2]+deck_z)/2}"
+                        size="${width} ${depth} ${point[2]-deck_z}" color="alloy"/>
+    </xacro:if>
   </xacro:macro>
   <link name="base_link">
     <xacro:box_inertia m="${p.body_mass}" x="${p.body_length}" y="${p.body_width}" z="${p.body_height}" xyz="${p.body_com_x} 0 ${p.body_z}"/>
     <xacro:box_visual xyz="0 0 ${p.body_z}" size="${p.body_length} ${p.body_width} ${p.body_height}" color="teal"/>
-    <xacro:box_visual xyz="0.17 0 0.115" size="0.015 0.255 0.021" color="amber"/>
-    <xacro:box_visual xyz="0.015 0 0.194" size="0.044 0.05 0.057" color="alloy"/>
-    <xacro:box_visual xyz="0.15 0 0.178" size="0.026 0.034 0.025" color="alloy"/>
+    <xacro:box_visual xyz="${p.body_length*0.49} 0 ${p.body_z+p.body_height/15}"
+                      size="${p.body_length*0.04} ${p.body_width*0.91} ${p.body_height*0.175}" color="amber"/>
+    <xacro:mount_post xyz="${p.laser_xyz}" width="${p.laser_radius*1.2}" depth="${p.laser_radius*1.4}"/>
+    <xacro:mount_post xyz="${p.camera_xyz}" width="${p.camera_size[0]*0.8}" depth="${p.camera_size[1]*0.5}"/>
     <collision><origin xyz="0 0 ${p.body_z}"/><geometry><box size="${p.body_length} ${p.body_width} ${p.body_height}"/></geometry></collision>
   </link>
   <!-- REP-103 双轮均绕 +Y 旋转，轴线与地面平行，正转驱动底盘沿 +X。 -->
@@ -28,43 +63,42 @@
     <xacro:property name="r" value="${p.wheel_radius}"/><xacro:property name="w" value="${p.wheel_width}"/>
     <xacro:property name="m" value="${p.wheel_mass}"/>
     <link name="${side}_wheel_link">
-      <visual><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${r}" length="${w}"/></geometry><material name="rubber"/></visual>
+      <visual><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${r}" length="${w}"/></geometry><xacro:paint name="rubber"/></visual>
       <collision><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${r}" length="${w}"/></geometry></collision>
       <inertial><mass value="${m}"/><inertia ixx="${m*(3*r*r+w*w)/12}" iyy="${m*r*r/2}" izz="${m*(3*r*r+w*w)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
     </link>
     <joint type="continuous" name="${side}_wheel_joint">
       <parent link="base_link"/><child link="${side}_wheel_link"/><origin xyz="0 ${sign*p.wheel_separation/2} ${r}"/>
-      <axis xyz="0 1 0"/><limit effort="4" velocity="16"/>
+      <axis xyz="0 1 0"/><limit effort="${p.wheel_effort}" velocity="${p.wheel_velocity}"/>
     </joint>
     <gazebo reference="${side}_wheel_link"><mu1>${p.wheel_mu}</mu1><mu2>${p.wheel_mu}</mu2></gazebo>
   </xacro:macro>
   <xacro:wheel side="left" sign="1"/><xacro:wheel side="right" sign="-1"/>
   <xacro:macro name="fixed_joint" params="child xyz parent:=base_link rpy:='0 0 0'">
+    <xacro:check_vector label="${child} xyz" text="${xyz}" count="3"/>
+    <xacro:check_vector label="${child} rpy" text="${rpy}" count="3"/>
     <joint name="${child}_joint" type="fixed"><parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}" rpy="${rpy}"/></joint>
   </xacro:macro>
   <link name="caster_link">
-    <visual><geometry><sphere radius="${p.caster_radius}"/></geometry><material name="alloy"/></visual>
+    <visual><geometry><sphere radius="${p.caster_radius}"/></geometry><xacro:paint name="alloy"/></visual>
     <collision><geometry><sphere radius="${p.caster_radius}"/></geometry></collision>
     <inertial><mass value="${p.caster_mass}"/><inertia ixx="${0.4*p.caster_mass*p.caster_radius**2}" iyy="${0.4*p.caster_mass*p.caster_radius**2}" izz="${0.4*p.caster_mass*p.caster_radius**2}" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <xacro:fixed_joint child="caster_link" xyz="${p.caster_x} 0 ${p.caster_radius}"/>
   <gazebo reference="caster_link"><mu1>${p.caster_mu}</mu1><mu2>${p.caster_mu}</mu2></gazebo>
-  <link name="camera_link">
-    <xacro:box_inertia m="0.045" x="0.032" y="0.07" z="0.035" xyz="0 0 0"/>
-    <xacro:box_visual xyz="0 0 0" size="0.032 0.07 0.035" color="rubber"/>
-    <collision><geometry><box size="0.032 0.07 0.035"/></geometry></collision>
-  </link>
-  <xacro:fixed_joint child="camera_link" xyz="${p.camera_xyz}"/>
+  <xacro:box_link name="camera_link" size="${p.camera_size}" m="${p.camera_mass}" color="rubber"/>
+  <xacro:fixed_joint child="camera_link" xyz="${p.camera_xyz}" rpy="${p.camera_rpy}"/>
   <!-- Gazebo 相机沿 +X 渲染。ROS 光学轴为 +Z 向前、+X 向右、+Y 向下。 -->
   <link name="camera_optical_frame"/>
   <xacro:fixed_joint parent="camera_link" child="camera_optical_frame" xyz="${p.camera_lens_x} 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
   <link name="laser_link">
-    <visual><geometry><cylinder radius="0.036" length="0.03"/></geometry><material name="rubber"/></visual>
-    <collision><geometry><cylinder radius="0.036" length="0.03"/></geometry></collision>
-    <inertial><mass value="0.08"/><inertia ixx="0.00003192" iyy="0.00003192" izz="0.00005184" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><cylinder radius="${p.laser_radius}" length="${p.laser_height}"/></geometry><xacro:paint name="rubber"/></visual>
+    <collision><geometry><cylinder radius="${p.laser_radius}" length="${p.laser_height}"/></geometry></collision>
+    <xacro:property name="laser_ixx" value="${p.laser_mass*(3*p.laser_radius**2+p.laser_height**2)/12}"/>
+    <inertial><mass value="${p.laser_mass}"/><inertia ixx="${laser_ixx}" iyy="${laser_ixx}" izz="${p.laser_mass*p.laser_radius**2/2}" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
-  <xacro:fixed_joint child="laser_link" xyz="${p.laser_xyz}"/>
-  <link name="imu_link"><xacro:box_inertia m="0.01" x="0.02" y="0.02" z="0.008" xyz="0 0 0"/></link>
-  <xacro:fixed_joint child="imu_link" xyz="${p.imu_xyz}"/>
+  <xacro:fixed_joint child="laser_link" xyz="${p.laser_xyz}" rpy="${p.laser_rpy}"/>
+  <xacro:box_link name="imu_link" size="${p.imu_size}" m="${p.imu_mass}" color="alloy"/>
+  <xacro:fixed_joint child="imu_link" xyz="${p.imu_xyz}" rpy="${p.imu_rpy}"/>
   <xacro:fortress_systems/>
 </robot>

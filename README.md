@@ -39,9 +39,30 @@ ros2 launch robot_bringup simulation.launch.py gui:=true rviz:=true
 |---|---|---|
 |gui、rviz|true、true|独立开关 Gazebo 客户端和 RViz2|
 |render_mode|auto|本机 WSLg D3D12 GL 4.2 自动选择 llvmpipe，支持显式 software 或 native|
-|world|robot_gazebo/worlds/indoor_lab.sdf|可替换的本地 SDF 路径|
+|scene_config|robot_gazebo/config/indoor_lab.yaml|完整场景 YAML，启动时生成世界和本地模型|
+|robot_config|空，使用 robot_description/config/robot.yaml|可只包含变更项的机器人 YAML|
+|control_config|robot_sim_control/config/control.yaml|控制保护的 ROS 参数文件|
+|world|空，按场景 YAML 生成|可传入现成的本地 SDF，使用该文件的世界名与几何|
 |use_sim_time|true|仿真相关 ROS 节点使用 /clock|
-|spawn_x、spawn_y、spawn_yaw|−3.4、0、0|世界初始位置（m）和偏航（rad）|
+|spawn_x、spawn_y、spawn_yaw|从场景 spawn 取得，出厂为 −3.4、0、0|逐项覆盖世界初始位置（m）和偏航（rad）|
+
+## 场景修改
+
+编辑场景 YAML 的 `floor` 和 `walls` 可以调整地面、外墙及默认隔墙尺寸。`partitions` 的端点决定房间与门洞，`objects` 决定每个桌、椅、柜、箱或瓶的位置。只放大一个纸箱时，在它的实例条目加 `scale: [1.4, 1.5, 1.4]`，对应碰撞体与箱上承托的物体会一起更新。修改后重新启动即可看到结果。原来的手写世界已迁入生成器，构建后可在 `simulation_ws/install/robot_gazebo/share/robot_gazebo/worlds/indoor_lab.sdf` 查看完整 SDF。[场景配置](simulation_ws/src/robot_gazebo/config/indoor_lab.yaml) · [字段、门洞和换色示例](docs/customization.md)
+
+## 机器人修改
+
+在机器人 YAML 中修改 `wheel_radius` 和 `wheel_separation`，即可同步更新轮子、关节位置、惯量与差速插件。相机分辨率使用 `camera_width`、`camera_height`，激光视场和束数使用 `laser_fov`、`laser_samples`，各传感器安装位置使用对应的 `_xyz` 和 `_rpy`。速度上限沿用控制 YAML 中的 `max_linear`、`max_angular`，由原有保护节点执行。[机器人配置](simulation_ws/src/robot_description/config/robot.yaml) · [运动保护配置](simulation_ws/src/robot_sim_control/config/control.yaml)
+
+例如，从工程根目录启动一次不同相机分辨率的实验。外部机器人 YAML 中省略的键沿用工程默认值。
+
+```bash
+mkdir -p .work
+printf 'camera_width: 320\ncamera_height: 240\n' > .work/camera-320.yaml
+./scripts/start_simulation.sh robot_config:="$PWD/.work/camera-320.yaml"
+```
+
+三份配置的全部字段、单位、生成源文件职责、导出原生 SDF 的命令和验证步骤见[中文配置教程](docs/customization.md)。
 
 ## 验收和开发
 
@@ -58,7 +79,7 @@ ros2 launch robot_bringup simulation.launch.py gui:=true rviz:=true
 |---|---|
 |实测系统及依赖安装|[环境](docs/environment.md)|
 |几何参数与模型|[robot.yaml](simulation_ws/src/robot_description/config/robot.yaml)、[车体](simulation_ws/src/robot_description/urdf/robot.urdf.xacro)|
-|场景及本地模型|[室内实验室](simulation_ws/src/robot_gazebo/worlds/indoor_lab.sdf)|
+|场景及本地模型|[实验室配置](simulation_ws/src/robot_gazebo/config/indoor_lab.yaml)、[SDF 生成器](simulation_ws/src/robot_gazebo/robot_gazebo/scene.py)|
 |控制限幅、超时|[控制参数](simulation_ws/src/robot_sim_control/config/control.yaml)|
 |主题方向、QoS、TF|[接口说明](docs/interfaces.md)|
 |系统职责与 SLAM/Nav2/NPU/PID 接入|[架构](docs/architecture.md)|

@@ -20,5 +20,6 @@ xacro "$WS/src/robot_description/urdf/robot.urdf.xacro" > .work/tests/robot.urdf
 check_urdf .work/tests/robot.urdf
 ign sdf -p .work/tests/robot.urdf > .work/tests/robot.sdf
 timeout 15 ign sdf -k .work/tests/robot.sdf
-timeout 15 ign sdf -k "$WS/src/robot_gazebo/worlds/indoor_lab.sdf"
-timeout --signal=INT --kill-after=20 460 python3 tests/runtime.py "$@"
+timeout 15 ign sdf -k "$WS/install/robot_gazebo/share/robot_gazebo/worlds/indoor_lab.sdf"
+# 原有验收时限外，为第二套配置的启动、闭环检查和有序退出留出时间。
+timeout --signal=INT --kill-after=20 590 python3 tests/runtime.py "$@"

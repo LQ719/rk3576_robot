@@ -11,7 +11,7 @@ joint_states + URDF → robot_state_publisher → 轮子 TF、固定 TF → RViz
 
 ## 车体和世界
 
-robot_description/config/robot.yaml 集中设置几何、质量、摩擦和传感器。Gazebo 通过 ros_gz_sim create 接收 RSP 发布的同一份 URDF。SDFormat 合并固定结构，RViz 保留 URDF 连杆名称。ignition_frame_id 显式指定传感器帧。世界使用 SDF 1.8，通过 IGN_GAZEBO_RESOURCE_PATH 访问本地模型。
+robot_description/config/robot.yaml 集中设置几何、质量、摩擦和传感器。Gazebo 通过 ros_gz_sim create 接收 RSP 发布的同一份 URDF。SDFormat 合并固定结构，RViz 保留 URDF 连杆名称。ignition_frame_id 显式指定传感器帧。世界使用 SDF 1.8。生成器在启动时从 indoor_lab.yaml 展开建筑和家具，在构建时从同一来源导出原生世界和模型，通过 IGN_GAZEBO_RESOURCE_PATH 解析本地资源。[配置与生成路径](customization.md)
 
 车体长 0.35 m、宽 0.28 m、高 0.12 m。驱动轮半径 0.05 m、宽 0.035 m、轮距 0.32 m。质心后移 32 mm，落在两轮和尾部支撑球的支撑三角形内。低摩擦球等效万向支撑。初始离地 3 mm，给接触求解器留出落地间隙。默认世界坐标 (−3.4, 0)，朝 +X。走廊北侧两个房间各有门，南侧是工作间。桌椅、柜体、纸箱和瓶子均有本地几何与碰撞模型。相机可见的几何目标能否由照片训练的模型识别，需要测试。
 

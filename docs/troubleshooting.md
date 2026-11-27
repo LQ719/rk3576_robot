@@ -13,9 +13,12 @@
 启动入口自动设置资源路径。以下命令可单独验证世界并读取车体的物理位姿。
 
 ```bash
-export IGN_GAZEBO_RESOURCE_PATH="$PWD/simulation_ws/src/robot_gazebo/models${IGN_GAZEBO_RESOURCE_PATH:+:$IGN_GAZEBO_RESOURCE_PATH}"
+source /opt/ros/humble/setup.bash
+source simulation_ws/install/setup.bash
+lab_share="$(ros2 pkg prefix --share robot_gazebo)"
+export IGN_GAZEBO_RESOURCE_PATH="$lab_share/models${IGN_GAZEBO_RESOURCE_PATH:+:$IGN_GAZEBO_RESOURCE_PATH}"
 export SDF_PATH="$IGN_GAZEBO_RESOURCE_PATH${SDF_PATH:+:$SDF_PATH}"
-ign sdf -k simulation_ws/src/robot_gazebo/worlds/indoor_lab.sdf
+ign sdf -k "$lab_share/worlds/indoor_lab.sdf"
 ign service -l
 ign model --list
 ign model -m rk_rover -p

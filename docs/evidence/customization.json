@@ -1,0 +1,802 @@
+{
+  "date": "2026-11-27",
+  "platform": "WSL2 Ubuntu 22.04.5 / ROS 2 Humble / Gazebo Fortress 6.18.0",
+  "headless": {
+    "run_directory": ".run/results/20261127-132028-606134",
+    "summary": {
+      "mock": "PASS",
+      "transport_performance": "PASS",
+      "physics": "PASS",
+      "fault_control_guard": "PASS",
+      "fault_parameter_bridge": "PASS",
+      "customization": "PASS"
+    },
+    "system": {
+      "gazebo_stats_rtf": 0.9228,
+      "process_count": 5,
+      "process_cpu_pct_one_core": 313.51362927156976,
+      "process_rss_sum_MiB": 602.02734375
+    },
+    "mock": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 28,
+          "wall_hz": 5.666929057935764,
+          "sim_hz": 8.180182145389104
+        },
+        "/camera/camera_info": {
+          "n": 35,
+          "wall_hz": 6.9401541746630455,
+          "sim_hz": 9.998000399920016
+        },
+        "/scan": {
+          "n": 35,
+          "wall_hz": 6.941491620961001,
+          "sim_hz": 9.998000399920015
+        },
+        "/imu": {
+          "n": 173,
+          "wall_hz": 34.55110148214955,
+          "sim_hz": 49.990001999600075
+        },
+        "/odom": {
+          "n": 104,
+          "wall_hz": 20.731639291959667,
+          "sim_hz": 29.99400119976005
+        },
+        "/joint_states": {
+          "n": 1042,
+          "wall_hz": 208.26638782682718,
+          "sim_hz": 299.94001199760044
+        }
+      },
+      "clock_rtf": 0.6933453783978373,
+      "image_payload_MB_s": 5.2226418197936,
+      "camera_k": [
+        554.2562866210938,
+        0.0,
+        320.0,
+        0.0,
+        554.2562484741211,
+        240.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scan_hits": 339,
+      "scan_min_m": 1.00006103515625,
+      "imu_accel_z": 9.822763819302589,
+      "imu_gyro_covariance": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "command_to_odom_ms": 48.77051499897789,
+      "forward_m": 0.12442487998976841,
+      "reverse_m": -0.09781955998319602,
+      "left_rad": 0.5317729995524969,
+      "right_rad": -0.5024337995413957,
+      "silence_to_odom_stop_ms": 643.1878479997977,
+      "passed": true
+    },
+    "physics": {
+      "safe_output_wall_hz": 19.159596161856843,
+      "tf_frames": [
+        "base_link",
+        "caster_link",
+        "left_wheel_link",
+        "right_wheel_link",
+        "imu_link",
+        "camera_link",
+        "camera_optical_frame",
+        "laser_link"
+      ],
+      "rest_world_pose": [
+        -3.23047,
+        -0.000149,
+        -0.0,
+        0.0,
+        -1e-06,
+        0.000731
+      ],
+      "world_motion": {
+        "forward_x": 0.12315999999999994,
+        "reverse_x": -0.12569000000000008,
+        "left_yaw": 0.616093,
+        "right_yaw": -0.610174
+      },
+      "keyboard_forward_mps": 0.11999999991300611,
+      "invalid_values_rejected": [
+        "NaN",
+        "Inf"
+      ],
+      "resumed_new_cmd_mps": 0.09999999994184158,
+      "wall_contact_x": [
+        4.72502,
+        4.725
+      ],
+      "rewind_to_safe_zero_ms": 5.190955000216491,
+      "rewind_tf_and_clock_s": [
+        4.70094,
+        5.077682
+      ],
+      "sensor_stamps_after_rewind": {
+        "/scan": 60.302058,
+        "/odom": 5.06768,
+        "/joint_states": 5.074348,
+        "/imu": 60.302058,
+        "/camera/camera_info": 60.302058,
+        "/camera/image_raw": 60.302058
+      },
+      "clock_after_rewind": 5.077682,
+      "held_for_stale_sensors": true,
+      "fresh_sensors_at_sim_s": 60.422082,
+      "post_rewind_new_cmd_mps": 0.09999999999814861,
+      "clock_resets_seen": 1,
+      "passed": true
+    },
+    "control_guard": {
+      "travel_after_timeout_m": 0.27705,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "parameter_bridge": {
+      "travel_after_timeout_m": 0.2545499999999996,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "customization": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 11,
+          "wall_hz": 2.3241973984968762,
+          "sim_hz": 6.0228918071807325
+        },
+        "/camera/camera_info": {
+          "n": 12,
+          "wall_hz": 2.326074606274205,
+          "sim_hz": 6.020693671484681
+        },
+        "/scan": {
+          "n": 23,
+          "wall_hz": 4.651315860290813,
+          "sim_hz": 12.041387342969362
+        },
+        "/imu": {
+          "n": 51,
+          "wall_hz": 10.048504268773494,
+          "sim_hz": 24.995000999800034
+        },
+        "/odom": {
+          "n": 60,
+          "wall_hz": 11.92119710066987,
+          "sim_hz": 29.99400119976005
+        },
+        "/joint_states": {
+          "n": 609,
+          "wall_hz": 121.73506856452545,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.40590328601401177,
+      "image_payload_MB_s": 0.5354950806136803,
+      "image_size": [
+        320,
+        240
+      ],
+      "scan": [
+        181,
+        -1.5707963705062866,
+        1.5707963705062866,
+        0.07999999821186066,
+        6.0
+      ],
+      "target_range_m": 1.015061855316162,
+      "table_top_m": [
+        1.54,
+        0.85,
+        0.084
+      ],
+      "target_box_m": [
+        0.7,
+        0.6,
+        0.63
+      ],
+      "target_rgba": [
+        0.86,
+        0.12,
+        0.05,
+        1.0
+      ],
+      "safe_twist": [
+        0.16,
+        0.55
+      ],
+      "wheel_rad_s": {
+        "left_wheel_joint": 1.0166666678192522,
+        "right_wheel_joint": 4.316666665394261
+      },
+      "passed": true
+    }
+  },
+  "gui_and_rviz": {
+    "run_directory": ".run/results/20261127-132339-642755",
+    "summary": {
+      "mock": "PASS",
+      "transport_performance": "PASS",
+      "physics": "PASS",
+      "fault_control_guard": "PASS",
+      "fault_parameter_bridge": "PASS",
+      "customization": "PASS"
+    },
+    "system": {
+      "gazebo_stats_rtf": 0.782,
+      "process_count": 7,
+      "process_cpu_pct_one_core": 631.7081553261103,
+      "process_rss_sum_MiB": 1354.94140625
+    },
+    "mock": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 15,
+          "wall_hz": 3.2663339971910403,
+          "sim_hz": 9.33146703992535
+        },
+        "/camera/camera_info": {
+          "n": 17,
+          "wall_hz": 3.4322217830038007,
+          "sim_hz": 9.998000399920016
+        },
+        "/scan": {
+          "n": 17,
+          "wall_hz": 3.437378180526402,
+          "sim_hz": 9.998000399920016
+        },
+        "/imu": {
+          "n": 86,
+          "wall_hz": 17.10593484784999,
+          "sim_hz": 49.990001999600075
+        },
+        "/odom": {
+          "n": 52,
+          "wall_hz": 10.268365975625628,
+          "sim_hz": 29.994001199760046
+        },
+        "/joint_states": {
+          "n": 515,
+          "wall_hz": 102.95946941254337,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.3417578444025372,
+      "image_payload_MB_s": 3.010253411811263,
+      "camera_k": [
+        554.2562866210938,
+        0.0,
+        320.0,
+        0.0,
+        554.2562484741211,
+        240.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scan_hits": 339,
+      "scan_min_m": 1.00006103515625,
+      "imu_accel_z": 9.819411153244031,
+      "imu_gyro_covariance": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "command_to_odom_ms": 186.04666400096903,
+      "forward_m": 0.1236247199897807,
+      "reverse_m": -0.09048475998331931,
+      "left_rad": 0.5372740995476089,
+      "right_rad": -0.5171033995304539,
+      "silence_to_odom_stop_ms": 753.1428820002475,
+      "passed": true
+    },
+    "physics": {
+      "safe_output_wall_hz": 19.184627737093162,
+      "rviz_subscriptions": true,
+      "tf_frames": [
+        "base_link",
+        "caster_link",
+        "left_wheel_link",
+        "right_wheel_link",
+        "imu_link",
+        "camera_link",
+        "camera_optical_frame",
+        "laser_link"
+      ],
+      "rest_world_pose": [
+        -3.24089,
+        -0.00289,
+        -0.0,
+        0.0,
+        0.0,
+        -0.019767
+      ],
+      "world_motion": {
+        "forward_x": 0.1191399999999998,
+        "reverse_x": -0.12286000000000019,
+        "left_yaw": 0.599691,
+        "right_yaw": -0.626541
+      },
+      "keyboard_forward_mps": 0.10799999974880044,
+      "invalid_values_rejected": [
+        "NaN",
+        "Inf"
+      ],
+      "resumed_new_cmd_mps": 0.09999999984988775,
+      "wall_contact_x": [
+        4.72501,
+        4.725
+      ],
+      "rewind_to_safe_zero_ms": 7.682257000851678,
+      "rewind_tf_and_clock_s": [
+        7.23478,
+        7.621524
+      ],
+      "sensor_stamps_after_rewind": {
+        "/scan": 50.500098,
+        "/odom": 7.63486,
+        "/joint_states": 7.621524,
+        "/imu": 50.580114,
+        "/camera/camera_info": 50.500098,
+        "/camera/image_raw": 50.500098
+      },
+      "clock_after_rewind": 7.621524,
+      "held_for_stale_sensors": true,
+      "fresh_sensors_at_sim_s": 50.650128,
+      "post_rewind_new_cmd_mps": 0.09999999999815361,
+      "clock_resets_seen": 1,
+      "passed": true
+    },
+    "control_guard": {
+      "travel_after_timeout_m": 0.2850600000000001,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "parameter_bridge": {
+      "travel_after_timeout_m": 0.2720499999999997,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "customization": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 22,
+          "wall_hz": 4.368535409447415,
+          "sim_hz": 6.02174020262869
+        },
+        "/camera/camera_info": {
+          "n": 22,
+          "wall_hz": 4.374619077309109,
+          "sim_hz": 6.02174020262869
+        },
+        "/scan": {
+          "n": 43,
+          "wall_hz": 8.755466181636121,
+          "sim_hz": 12.04348040525738
+        },
+        "/imu": {
+          "n": 93,
+          "wall_hz": 18.464666608260078,
+          "sim_hz": 24.99500099980004
+        },
+        "/odom": {
+          "n": 111,
+          "wall_hz": 22.11117183662821,
+          "sim_hz": 29.994001199760046
+        },
+        "/joint_states": {
+          "n": 1110,
+          "wall_hz": 221.99319814962294,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.7398340703518296,
+      "image_payload_MB_s": 1.0065105583366845,
+      "image_size": [
+        320,
+        240
+      ],
+      "scan": [
+        181,
+        -1.5707963705062866,
+        1.5707963705062866,
+        0.07999999821186066,
+        6.0
+      ],
+      "target_range_m": 1.015061855316162,
+      "table_top_m": [
+        1.54,
+        0.85,
+        0.084
+      ],
+      "target_box_m": [
+        0.7,
+        0.6,
+        0.63
+      ],
+      "target_rgba": [
+        0.86,
+        0.12,
+        0.05,
+        1.0
+      ],
+      "safe_twist": [
+        0.16,
+        0.55
+      ],
+      "wheel_rad_s": {
+        "left_wheel_joint": 1.0166666678119296,
+        "right_wheel_joint": 4.316666665402087
+      },
+      "passed": true
+    }
+  },
+  "exported_sdf": {
+    "launch_arguments": [
+      "world:=.work/native-scene/export/worlds/indoor_lab.sdf",
+      "scene_config:=.work/native-scene/scene_config.yaml",
+      "robot_config:=.work/native-scene/robot_config.yaml",
+      "control_config:=.work/native-scene/control_config.yaml"
+    ],
+    "resource_search": "包内原型和外部 SDF 的同名原型同时存在，命令实际传入绝对路径。",
+    "measurements": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 19,
+          "wall_hz": 3.842129401964526,
+          "sim_hz": 6.0188631170087055
+        },
+        "/camera/camera_info": {
+          "n": 19,
+          "wall_hz": 3.8392913876191344,
+          "sim_hz": 6.0188631170087055
+        },
+        "/scan": {
+          "n": 37,
+          "wall_hz": 7.665932605636533,
+          "sim_hz": 12.03772623401741
+        },
+        "/imu": {
+          "n": 81,
+          "wall_hz": 16.097205943193792,
+          "sim_hz": 24.995000999800038
+        },
+        "/odom": {
+          "n": 96,
+          "wall_hz": 19.245208209247608,
+          "sim_hz": 29.99400119976005
+        },
+        "/joint_states": {
+          "n": 962,
+          "wall_hz": 193.37434740598565,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.6390833080596756,
+      "image_payload_MB_s": 0.8852266142126268,
+      "image_size": [
+        320,
+        240
+      ],
+      "scan": [
+        181,
+        -1.5707963705062866,
+        1.5707963705062866,
+        0.07999999821186066,
+        6.0
+      ],
+      "target_range_m": 1.015061855316162,
+      "table_top_m": [
+        1.54,
+        0.85,
+        0.084
+      ],
+      "target_box_m": [
+        0.7,
+        0.6,
+        0.63
+      ],
+      "target_rgba": [
+        0.86,
+        0.12,
+        0.05,
+        1.0
+      ],
+      "safe_twist": [
+        0.16,
+        0.55
+      ],
+      "wheel_rad_s": {
+        "left_wheel_joint": 1.0166666678192524,
+        "right_wheel_joint": 4.316666665394262
+      },
+      "passed": true
+    }
+  },
+  "build": {
+    "colcon_packages": 4,
+    "offline_contract_tests": 7,
+    "native_guard_unit": "PASS",
+    "colcon_tests": 2,
+    "colcon_failures": 0,
+    "colcon_skipped": 0,
+    "check_urdf": "PASS",
+    "ign_sdf_robot": "Valid.",
+    "ign_sdf_world": "Valid.",
+    "additional_copy_install": [
+      "robot_description",
+      "robot_gazebo"
+    ],
+    "legacy_robot_yaml": "URDF XML elements and attributes equal to the current default",
+    "empty_scene": "Valid."
+  },
+  "final_regression": {
+    "run_directory": ".run/results/20261127-133143-423571",
+    "command": "./scripts/run_tests.sh",
+    "exit_code": 0,
+    "summary": {
+      "mock": "PASS",
+      "transport_performance": "PASS",
+      "physics": "PASS",
+      "fault_control_guard": "PASS",
+      "fault_parameter_bridge": "PASS",
+      "customization": "PASS"
+    },
+    "system": {
+      "gazebo_stats_rtf": 0.9222,
+      "process_count": 5,
+      "process_cpu_pct_one_core": 313.22241007982797,
+      "process_rss_sum_MiB": 603.65625
+    },
+    "mock": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 28,
+          "wall_hz": 5.6015618190019705,
+          "sim_hz": 9.308483130960015
+        },
+        "/camera/camera_info": {
+          "n": 30,
+          "wall_hz": 6.022106816053024,
+          "sim_hz": 9.998000399920015
+        },
+        "/scan": {
+          "n": 30,
+          "wall_hz": 6.0199247440104955,
+          "sim_hz": 9.998000399920016
+        },
+        "/imu": {
+          "n": 151,
+          "wall_hz": 30.08861334933412,
+          "sim_hz": 49.99000199960008
+        },
+        "/odom": {
+          "n": 91,
+          "wall_hz": 18.052842084126144,
+          "sim_hz": 29.99400119976005
+        },
+        "/joint_states": {
+          "n": 901,
+          "wall_hz": 180.47993976380747,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.5992986967345095,
+      "image_payload_MB_s": 5.1623993723922155,
+      "camera_k": [
+        554.2562866210938,
+        0.0,
+        320.0,
+        0.0,
+        554.2562484741211,
+        240.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scan_hits": 339,
+      "scan_min_m": 1.00006103515625,
+      "imu_accel_z": 9.815305704624356,
+      "imu_gyro_covariance": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "command_to_odom_ms": 81.19676099886419,
+      "forward_m": 0.1236247199897807,
+      "reverse_m": -0.09048475998331931,
+      "left_rad": 0.5171033995655029,
+      "right_rad": -0.5244381995305273,
+      "silence_to_odom_stop_ms": 585.6253080000897,
+      "passed": true
+    },
+    "physics": {
+      "safe_output_wall_hz": 19.157432899321616,
+      "tf_frames": [
+        "base_link",
+        "caster_link",
+        "left_wheel_link",
+        "right_wheel_link",
+        "imu_link",
+        "camera_link",
+        "camera_optical_frame",
+        "laser_link"
+      ],
+      "rest_world_pose": [
+        -3.22567,
+        -0.005264,
+        -0.0,
+        0.0,
+        -1e-06,
+        -0.03403
+      ],
+      "world_motion": {
+        "forward_x": 0.12108000000000008,
+        "reverse_x": -0.12401000000000018,
+        "left_yaw": 0.624456,
+        "right_yaw": -0.618354
+      },
+      "keyboard_forward_mps": 0.1199999999981027,
+      "safe_limits": [
+        0.3,
+        -1.0
+      ],
+      "invalid_values_rejected": [
+        "NaN",
+        "Inf"
+      ],
+      "resumed_new_cmd_mps": 0.09999999987583592,
+      "wall_contact_x": [
+        4.72501,
+        4.725
+      ],
+      "rewind_to_safe_zero_ms": 7.057488999635098,
+      "rewind_tf_and_clock_s": [
+        3.20064,
+        3.23398
+      ],
+      "sensor_stamps_after_rewind": {
+        "/imu": 59.501898,
+        "/scan": 59.401878,
+        "/odom": 3.20064,
+        "/joint_states": 3.230646,
+        "/camera/camera_info": 59.401878,
+        "/camera/image_raw": 59.401878
+      },
+      "clock_after_rewind": 3.23398,
+      "held_for_stale_sensors": true,
+      "fresh_sensors_at_sim_s": 59.605252,
+      "post_rewind_new_cmd_mps": 0.09999999990110733,
+      "clock_resets_seen": 1,
+      "passed": true
+    },
+    "control_guard": {
+      "travel_after_timeout_m": 0.2700499999999999,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "parameter_bridge": {
+      "travel_after_timeout_m": 0.24454999999999982,
+      "odom_before_kill_mps": 0.11999999999816266,
+      "killed_while_moving": true
+    },
+    "customization": {
+      "rates": {
+        "/camera/image_raw": {
+          "n": 22,
+          "wall_hz": 4.4695008474039115,
+          "sim_hz": 6.02174020262869
+        },
+        "/camera/camera_info": {
+          "n": 22,
+          "wall_hz": 4.48926602608467,
+          "sim_hz": 6.02174020262869
+        },
+        "/scan": {
+          "n": 44,
+          "wall_hz": 8.815612370785587,
+          "sim_hz": 12.04240944528181
+        },
+        "/imu": {
+          "n": 93,
+          "wall_hz": 18.863868541235085,
+          "sim_hz": 24.99500099980004
+        },
+        "/odom": {
+          "n": 111,
+          "wall_hz": 22.554199919398318,
+          "sim_hz": 29.994001199760046
+        },
+        "/joint_states": {
+          "n": 1111,
+          "wall_hz": 226.5267403019704,
+          "sim_hz": 299.9400119976005
+        }
+      },
+      "clock_rtf": 0.7396013508555839,
+      "image_payload_MB_s": 1.0297729952418613,
+      "image_size": [
+        320,
+        240
+      ],
+      "scan": [
+        181,
+        -1.5707963705062866,
+        1.5707963705062866,
+        0.07999999821186066,
+        6.0
+      ],
+      "target_range_m": 1.015061855316162,
+      "table_top_m": [
+        1.54,
+        0.85,
+        0.084
+      ],
+      "target_box_m": [
+        0.7,
+        0.6,
+        0.63
+      ],
+      "target_rgba": [
+        0.86,
+        0.12,
+        0.05,
+        1.0
+      ],
+      "safe_twist": [
+        0.16,
+        0.55
+      ],
+      "wheel_rad_s": {
+        "left_wheel_joint": 1.0166666678198297,
+        "right_wheel_joint": 4.316666665393643
+      },
+      "passed": true
+    },
+    "robot_overrides": {
+      "body_length": 0.39,
+      "body_mass": 3.4,
+      "wheel_radius": 0.06,
+      "wheel_separation": 0.36,
+      "body_rgba": "0.2 0.4 0.65 1",
+      "camera_width": 320,
+      "camera_height": 240,
+      "camera_fps": 6,
+      "camera_xyz": "0.16 0.015 0.21",
+      "camera_rpy": "0 0 0.08",
+      "laser_xyz": "0.035 0 0.25",
+      "laser_samples": 181,
+      "laser_angle_min": -1.5707963267948966,
+      "laser_fov": 3.141592653589793,
+      "laser_min": 0.08,
+      "laser_max": 6.0,
+      "laser_hz": 12,
+      "imu_hz": 25
+    }
+  }
+}

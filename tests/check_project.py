@@ -2,8 +2,11 @@
 """仅需 Jammy Python + PyYAML 的工程契约检查，ROS 构建后另做实际解析。"""
 import ast
 import json
+import math
 from pathlib import Path
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -13,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "simulation_ws/src"
 GAZEBO = SRC / "robot_gazebo"
 DESC = SRC / "robot_description"
+sys.path.insert(0, str(GAZEBO))
+from robot_gazebo.scene import generate  # noqa: E402
 
 
 class Project(unittest.TestCase):
@@ -31,11 +36,22 @@ class Project(unittest.TestCase):
         for ext in ("*.xml", "*.xacro", "*.sdf", "model.config"):
             for path in SRC.rglob(ext):
                 ET.parse(path)
-        world = ET.parse(GAZEBO / "worlds/indoor_lab.sdf").getroot().find("world")
+        config = yaml.safe_load((GAZEBO / "config/indoor_lab.yaml").read_text())
+        with TemporaryDirectory() as directory:
+            assets = Path(directory)
+            sdf = generate(config, GAZEBO / "worlds/indoor_lab.sdf.in", assets)
+            self.check_assets(config, assets, sdf)
+
+    def check_assets(self, config, assets, sdf):
+        world = ET.parse(sdf).getroot().find("world")
+        self.assertEqual(world.get("name"), config["name"])
+        instances = {e.findtext("name") for e in world.findall("include")}
+        instances.update(e.get("name") for e in world.findall("model") if e.get("name") != "architecture")
+        self.assertEqual(instances, set(config["objects"]))
         for include in world.findall("include"):
             uri = include.findtext("uri")
             self.assertTrue(uri.startswith("model://"))
-            folder = GAZEBO / "models" / uri.removeprefix("model://")
+            folder = assets / "models" / uri.removeprefix("model://")
             resource = ET.parse(folder / "model.config").findtext("sdf")
             model = ET.parse(folder / resource)
             self.assertEqual(model.findtext("model/static"), "true")
@@ -56,12 +72,48 @@ class Project(unittest.TestCase):
         self.assertEqual(drive.findtext("topic"), topics["/sim/cmd_vel_safe"]["gz_topic_name"])
         self.assertEqual(topics["/clock"]["gz_topic_name"], "/world/{world}/clock")
 
+    def test_scene_dimensions_and_support(self):
+        scene = yaml.safe_load((GAZEBO / "config/indoor_lab.yaml").read_text())
+        scene["materials"].update(blue_wall=[0.1, 0.3, 0.6, 1], wood=[0.6, 0.4, 0.2, 1], blue=[0, 0, 1, 1])
+        scene["floor"]["size"] = [12, 8]
+        scene["walls"].update(thickness=0.2, outer_height=2.0)
+        scene["partitions"] = {"diagonal": dict(start=[0, 0], end=["max", 2], height=0.9,
+                                                 thickness=0.15, material="blue_wall")}
+        scene["models"] = {"block": {"scale": [1, 1, 2], "parts": [
+            {"box": [1, 0.5, 0.4], "material": "wood", "centers": {"body": [0, 0, 0.2]}}]}}
+        scene["objects"] = {
+            "marker": dict(model="block", support="bench", pose=[0.4, 0, 0.02, 0]),
+            "bench": dict(model="block", pose=[1, -2, 0, math.pi/2], scale=[2, 1, 1.5],
+                          recolor={"wood": "blue"})}
+        def values(node, path):
+            return list(map(float, node.findtext(path).split()))
+        with TemporaryDirectory() as directory:
+            path = generate(scene, GAZEBO / "worlds/indoor_lab.sdf.in", Path(directory))
+            world = ET.parse(path).find("world")
+            structure = world.find("model[@name='architecture']")
+            east = structure.find("link[@name='east']")
+            self.assertEqual(values(east, "pose")[:3], [5.9, 0, 1])
+            self.assertEqual(values(east, "collision/geometry/box/size"), [0.2, 7.6, 2])
+            diagonal = structure.find("link[@name='diagonal']")
+            expected = [math.hypot(5.8, 2), 0.15, 0.9]
+            for kind in ("visual", "collision"):
+                self.assertLess(math.dist(values(diagonal, kind+"/geometry/box/size"), expected), 1e-9)
+            self.assertAlmostEqual(values(diagonal, "pose")[-1], math.atan2(2, 5.8))
+            bench = world.find("model[@name='bench']/link")
+            self.assertEqual(values(bench, "visual/material/diffuse"), scene["materials"]["blue"])
+            self.assertEqual(values(bench, "collision/geometry/box/size"), [2, 0.5, 1.2])
+            marker = next(el for el in world.findall("include") if el.findtext("name") == "marker")
+            self.assertEqual(values(marker, "pose")[:3], [1, -1.6, 1.22])
+
     def test_footprint(self):
         p = yaml.safe_load((DESC / "config/robot.yaml").read_text())
         self.assertTrue(p["caster_x"] < p["body_com_x"] < 0)
         self.assertGreater(p["wheel_separation"]-p["wheel_width"], p["body_width"])
         self.assertGreater(p["body_z"]-p["body_height"]/2, 0.0)
-        self.assertEqual((p["camera_width"], p["camera_height"], p["laser_samples"]), (640, 480, 360))
+        for key in ("camera_width", "camera_height", "laser_samples"):
+            self.assertIs(type(p[key]), int)
+            self.assertGreater(p[key], 0)
+        self.assertGreaterEqual(p["laser_samples"], 2)
 
     def test_script_syntax(self):
         for path in [*SRC.rglob("*.py"), *(ROOT / "scripts").glob("*.py"),
