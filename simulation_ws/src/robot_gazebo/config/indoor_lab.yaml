@@ -13,6 +13,7 @@ materials:
   glass_green: [0.08, 0.52, 0.31, 1]
   cap_white: [0.82, 0.82, 0.78, 1]
 
+# 地面以世界原点为平面中心，顶面在 z=0。四面外墙沿地面内缘布置。
 floor: {size: [10, 10], thickness: 0.10, material: floor}
 walls:
   thickness: 0.10
@@ -20,6 +21,7 @@ walls:
   inner_height: 1.20
   boundary: {north: blue_wall, south: light_wall, west: light_wall, east: blue_wall}
 # 每段中心线的起点和终点，min/max 随地面尺寸移动，始终连接该轴的外墙内表面。
+# 同一直线上相邻墙段之间的空隙就是门洞。
 partitions:
   divider:        {start: [0, 1.05], end: [0, max], material: light_wall}
   west_door_jamb: {start: [min, 1.05], end: [-3.9, 1.05], material: blue_wall}
@@ -29,6 +31,7 @@ partitions:
   south_east:     {start: [-1.3, -1.05], end: [max, -1.05], material: light_wall}
 
 # 模型原点位于底部。每组同形零件共用尺寸、材质，只需逐个给出中心坐标。
+# box 填长、宽、高，cylinder 填半径、高度。solid 为 false 的零件只参与显示。
 models:
   lab_table:
     parts:
@@ -61,7 +64,8 @@ models:
       - {cylinder: [0.024, 0.046], material: glass_green, centers: {neck: [0, 0, 0.212]}}
       - {cylinder: [0.027, 0.022], material: cap_white, centers: {cap: [0, 0, 0.245]}}
 
-# pose 为 [x, y, z, yaw]。support 指定承托物后，pose 相对其顶面中心坐标系。
+# pose 为 [x, y, z, yaw]。指定 support 后，平面偏移随承托物原点和朝向变换，z 从最高碰撞面起算。
+# 实例的 scale 与原型缩放逐轴相乘，recolor 可按材质名改色。
 objects:
   assembly_table: {model: lab_table, pose: [-2.4, 3.6, 0, 0.1]}
   assembly_chair: {model: blue_chair, pose: [-2.4, 2.75, 0, -1.57]}

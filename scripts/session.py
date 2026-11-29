@@ -16,6 +16,7 @@ TAG = "RK3576_SIM_SESSION"
 
 
 def members(token):
+    # 子进程会继承实例令牌。按当前用户和完整环境项匹配，可找到已脱离父进程的成员。
     marker = f"{TAG}={token}".encode()
     for p in Path("/proc").glob("[0-9]*"):
         try:
@@ -41,6 +42,7 @@ def notify(pid, token, sig):
 
 def stop(state):
     token = state["token"]
+    # 先让 launch 按序关闭节点。宽限期结束后，只向仍带本轮令牌的进程发送下一阶段的信号。
     notify(state["pid"], token, signal.SIGINT)
     for sig, grace in ((signal.SIGTERM, 10), (signal.SIGKILL, 3)):
         deadline = time.monotonic() + grace
@@ -58,6 +60,7 @@ def stop(state):
 def main():
     RUN.mkdir(exist_ok=True)
     with (RUN / "session.lock").open("a") as lock:
+        # 在同一把文件锁下查重、启动和写状态，使两个同时到达的 start 不会各启动一份。
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = json.loads(STATE.read_text()) if STATE.exists() else None
         if sys.argv[1] == "stop":
@@ -83,6 +86,7 @@ def main():
     finally:
         with (RUN / "session.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            # 等待旧 launch 退出期间，另一个终端可能已启动新实例。只清理自己写入的状态。
             if STATE.exists() and json.loads(STATE.read_text()) == state:
                 stop(state)
                 STATE.unlink()

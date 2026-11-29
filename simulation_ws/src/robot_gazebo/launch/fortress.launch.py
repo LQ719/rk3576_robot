@@ -1,3 +1,4 @@
+# 启动每轮独立的世界、Transport 桥和生成进程，可按需打开 Gazebo 图形客户端。
 import os
 import platform
 import subprocess
@@ -25,13 +26,14 @@ def software_rendering(mode):
         raise ValueError("render_mode 须为 auto、native 或 software")
     if mode != "auto":
         return mode == "software"
+    # 自动模式只在 WSL 且用户未设置 LIBGL_ALWAYS_SOFTWARE 时选择渲染方式。
     if "LIBGL_ALWAYS_SOFTWARE" in os.environ or "microsoft" not in platform.release().lower():
         return False
     try:
         info = subprocess.run(["glxinfo", "-B"], capture_output=True, text=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired):
         return True
-    # WSLg 在渲染负载下可能探测超时。未知驱动与已知不支持纹理拷贝的 D3D12 使用软件渲染。
+    # 探测失败或缺少版本时回退到软件渲染。D3D12 的核心版本低于 4.3 时也回退，以规避纹理拷贝错误。
     core = re.search(r"Max core profile version:\s*(\d+)\.(\d+)", info.stdout)
     return (info.returncode != 0 or core is None or
             ("D3D12" in info.stdout and tuple(map(int, core.groups())) < (4, 3)))
@@ -45,6 +47,7 @@ def setup(context):
     config = Path(arg("scene_config")).expanduser().resolve(strict=True)
     scene = yaml.safe_load(config.read_text())
     spawn_pose = vector(scene["spawn"], 3)
+    # 场景 YAML 提供默认生成位姿。传入 world 时直接读取该 SDF 的几何和世界名。
     if arg("world"):
         world_file = Path(arg("world")).expanduser().resolve(strict=True)
         # 自定义世界可自带同名家具。优先使用与该 SDF 一同导出的模型库。
@@ -58,11 +61,13 @@ def setup(context):
     world = worlds[0].attrib["name"]
     sim_time = IfCondition(LaunchConfiguration("use_sim_time")).evaluate(context)
     bridge_file = runtime / "bridge.yaml"
+    # Fortress 的时钟话题带实际世界名，每轮生成对应的桥配置，统一发布到 ROS 的 /clock。
     rules = yaml.safe_load((share / "config/bridge.yaml").read_text())
     for rule in rules:
         rule["gz_topic_name"] = rule["gz_topic_name"].replace("{world}", world)
     bridge_file.write_text(yaml.safe_dump(rules, sort_keys=False))
     def resource_path(variable):
+        # model:// 先查本轮世界的目录，再查继承的路径，最后补上安装包的模型目录。
         paths = [str(path) for path in resource_dirs if path.is_dir()]
         paths.extend(filter(None, os.environ.get(variable, "").split(os.pathsep)))
         paths.append(str(share / "models"))
@@ -71,6 +76,7 @@ def setup(context):
     render_env = {"LIBGL_ALWAYS_SOFTWARE": "1"} if software else {}
     if arg("render_mode") == "native":
         render_env["LIBGL_ALWAYS_SOFTWARE"] = "0"
+    # 服务端先暂停加载。spawn_robot 确认实体存在后再开始物理步进，关闭 GUI 也能采集测量。
     server = ExecuteProcess(cmd=["ign", "gazebo", "-s", "-v", "3", str(world_file)],
                             name="fortress_server", additional_env=render_env, output="screen")
     gui = ExecuteProcess(cmd=["ign", "gazebo", "-g", "-v", "2", "--gui-config",
@@ -89,6 +95,7 @@ def setup(context):
              "--sim-time", str(sim_time).lower()], output="screen", name="spawn_robot")
 
     def stop(reason):
+        # 服务端和桥是常驻进程，任一提前退出都要结束本轮 launch。
         def exited(event, ctx):
             if not ctx.is_shutdown:
                 if event.returncode:
@@ -97,6 +104,7 @@ def setup(context):
         return exited
 
     def spawned(event, ctx):
+        # 生成程序是一次性进程，成功退出后仿真应继续运行。
         if event.returncode and not ctx.is_shutdown:
             raise RuntimeError("机器人生成失败，请检查 spawn_robot 输出")
 
@@ -122,6 +130,7 @@ def setup(context):
 
 
 def generate_launch_description():
+    # 单独启动本文件时，从已安装的车体配置取得初始离地间隙。
     share = Path(get_package_share_directory("robot_gazebo"))
     description = Path(get_package_share_directory("robot_description"))
     clearance = yaml.safe_load((description / "config/robot.yaml").read_text())["spawn_clearance"]

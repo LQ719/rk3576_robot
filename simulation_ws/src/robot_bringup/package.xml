@@ -6,6 +6,7 @@
   <maintainer email="maintainers@example.invalid">RK3576 simulation maintainers</maintainer>
   <license>LicenseRef-Unspecified</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- 统一启动文件在运行时装配车体描述、仿真世界、控制保护和可视化节点。 -->
   <exec_depend>robot_description</exec_depend>
   <exec_depend>robot_gazebo</exec_depend>
   <exec_depend>robot_sim_control</exec_depend>

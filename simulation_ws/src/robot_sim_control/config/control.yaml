@@ -1,8 +1,9 @@
 control_guard:
   ros__parameters:
+    # 限幅对应 Twist 的 linear.x 与 angular.z，两个分量分别裁剪。
     max_linear: 0.30              # 底盘前后速度绝对上限，m/s
     max_angular: 1.0              # 底盘偏航角速度绝对上限，rad/s
     output_hz: 20.0               # 安全速度的墙钟发布频率，Hz
     timeout_ms: 500               # 最后一条有效命令的墙钟有效期，ms
-    clock_stall_ms: 250           # 仿真时钟停滞上限，ms
-    reset_sensor_max_age_ms: 500  # 回拨后三类传感器样本的最大年龄，ms
+    clock_stall_ms: 250           # 允许 /clock 停滞的最长时间，以本机单调时钟计，ms
+    reset_sensor_max_age_ms: 500  # 回拨后，仿真采样年龄和本机接收年龄各自的上限，ms

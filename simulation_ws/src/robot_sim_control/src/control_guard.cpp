@@ -15,6 +15,7 @@ namespace rc = robot_sim_control;
 using Twist = geometry_msgs::msg::Twist;
 using ClockMsg = rosgraph_msgs::msg::Clock;
 
+// /cmd_vel 在这里接受检查。桥只将 /sim/cmd_vel_safe 单向转发给 Gazebo 的 DiffDrive。
 class ControlGuard : public rclcpp::Node
 {
 public:
@@ -33,6 +34,7 @@ public:
     const auto qos = rclcpp::QoS(1).reliable().durability_volatile();
     safe_ = create_publisher<Twist>("/sim/cmd_vel_safe", qos);
     cmd_ = create_subscription<Twist>("/cmd_vel", qos, [this](Twist::ConstSharedPtr msg) {
+      // 有效输入留给定时器按固定频率发布，非法数值则在当前回调内先发布一次零速。
       const auto result = guard_.command(
         {msg->linear.x, msg->linear.y, msg->linear.z, msg->angular.x, msg->angular.y, msg->angular.z},
         rc::Steady::now());
@@ -47,6 +49,7 @@ public:
     });
     clock_ = create_subscription<ClockMsg>("/clock", rclcpp::ClockQoS(),
       [this](ClockMsg::ConstSharedPtr msg) {
+        // 保存判定前的状态，用于仅在三类测量全部就绪的那一次时钟回调报告恢复。
         const bool waiting = guard_.waiting_for_sensors();
         if (guard_.clock(rclcpp::Time(msg->clock).nanoseconds(), rc::Steady::now())) {
           safe_->publish(Twist{});
@@ -69,6 +72,7 @@ public:
       [this](sensor_msgs::msg::Imu::ConstSharedPtr m) {
         guard_.measured(rc::Sensor::imu, rclcpp::Time(m->header.stamp).nanoseconds());
       });
+    // 墙钟定时器在仿真暂停时仍触发。先记下是否持有指令，过期转为停车时只记一次日志。
     timer_ = create_wall_timer(std::chrono::duration<double>(1.0 / hz), [this]() {
       const bool active = guard_.armed();
       const auto cmd = guard_.output(rc::Steady::now());

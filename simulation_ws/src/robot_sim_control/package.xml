@@ -6,6 +6,7 @@
   <maintainer email="maintainers@example.invalid">RK3576 simulation maintainers</maintainer>
   <license>LicenseRef-Unspecified</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- 保护节点接收速度、仿真时钟和回拨后的传感器时标，依赖各自的 ROS 消息包。 -->
   <depend>geometry_msgs</depend>
   <depend>rosgraph_msgs</depend>
   <depend>rclcpp</depend>

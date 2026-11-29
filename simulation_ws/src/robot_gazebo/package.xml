@@ -7,6 +7,7 @@
   <license>LicenseRef-Unspecified</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <!-- 构建时导出默认场景，启动时还可载入自定义场景，两个阶段均需解析 YAML。 -->
   <build_depend>python3-yaml</build_depend>
   <exec_depend>robot_description</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>

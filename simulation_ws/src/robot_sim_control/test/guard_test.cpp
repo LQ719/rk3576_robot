@@ -7,6 +7,7 @@ using namespace robot_sim_control;
 
 int main()
 {
+  // 手动推进单调时刻，精确检验边界。clock 的第一个参数另以仿真纳秒计。
   const Steady::time_point t{};
   Guard g(0.3, 1.0, Millis(500), Millis(250));
   std::array<double, 6> cmd{1., 0., 0., 0., 0., -2.};
@@ -24,6 +25,7 @@ int main()
   CHECK(g.output(t + Millis(502)).linear == 0.);
   cmd[0] = -0.12; cmd[5] = 0.4;
   CHECK(g.command(cmd, t + Millis(510)) == Decision::accepted);
+  // 非有限值轮流放入六个分量，每轮先确认命令被撤销，再发有效命令恢复。
   for (std::size_t i = 0; i < cmd.size(); ++i) {
     for (double bad : {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
       auto invalid = cmd; invalid[i] = bad;
@@ -32,6 +34,7 @@ int main()
       CHECK(g.command(cmd, t + Millis(512)) == Decision::accepted);
     }
   }
+  // 同一仿真时间戳重复到达，距上次推进恰好 250 ms 时应触发停滞保护。
   g.clock(3, t + Millis(640));
   CHECK(g.output(t + Millis(650)).linear == 0.);
   CHECK(g.command(cmd, t + Millis(651)) == Decision::clock_unavailable);
@@ -39,6 +42,7 @@ int main()
   g.clock(5, t + Millis(665));
   CHECK(!g.armed());
   CHECK(g.command(cmd, t + Millis(666)) == Decision::accepted);
+  // 回拨会清除已有指令。即使时钟重新前进，也要等三类测量属于新时间线。
   g.clock(0, t + Millis(670));
   CHECK(!g.armed());
   CHECK(g.command(cmd, t + Millis(671)) == Decision::clock_unavailable);

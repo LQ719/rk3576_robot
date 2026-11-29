@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- 同一测量的三个轴分别配置零均值高斯噪声，角速度和线加速度使用各自的标准差。 -->
   <xacro:macro name="noise_axes" params="sigma">
     <x><noise type="gaussian"><mean>0</mean><stddev>${sigma}</stddev></noise></x>
     <y><noise type="gaussian"><mean>0</mean><stddev>${sigma}</stddev></noise></y>
@@ -15,6 +16,7 @@
     <xacro:unless value="${min(p.camera_fps, p.laser_hz, p.imu_hz, p.odom_hz) > 0 and min(p.gyro_stddev, p.accel_stddev) >= 0}">
       ${xacro.fatal('发布频率须为正数，IMU 噪声标准差须非负')}
     </xacro:unless>
+    <!-- 模拟镜头沿 camera_link 的 +X 偏移到光心，图像和相机内参使用 ROS 光学帧。 -->
     <gazebo reference="camera_link">
       <sensor name="front_rgb" type="camera">
         <pose>${p.camera_lens_x} 0 0 0 0 0</pose>
@@ -37,6 +39,7 @@
         </horizontal></scan><range><min>${p.laser_min}</min><max>${p.laser_max}</max><resolution>${p.laser_resolution}</resolution></range></lidar>
       </sensor>
     </gazebo>
+    <!-- IMU 测量轴随 imu_link 安装姿态变化，消息头也标记为该坐标系。 -->
     <gazebo reference="imu_link">
       <sensor name="body_imu" type="imu">
         <always_on>true</always_on><update_rate>${p.imu_hz}</update_rate><topic>/imu</topic><ignition_frame_id>imu_link</ignition_frame_id>
@@ -45,12 +48,14 @@
       </sensor>
     </gazebo>
     <gazebo>
+      <!-- DiffDrive 独占两轮驱动，其 Transport 输入来自安全速度桥，同时发布 odom 到 base_link 的变换。 -->
       <plugin filename="libignition-gazebo-diff-drive-system.so" name="ignition::gazebo::systems::DiffDrive">
         <left_joint>left_wheel_joint</left_joint><right_joint>right_wheel_joint</right_joint>
         <wheel_separation>${p.wheel_separation}</wheel_separation><wheel_radius>${p.wheel_radius}</wheel_radius>
         <topic>/model/rk_rover/cmd_vel</topic><odom_topic>/odom</odom_topic><tf_topic>/model/rk_rover/odom_tf</tf_topic>
         <frame_id>odom</frame_id><child_frame_id>base_link</child_frame_id><odom_publish_frequency>${p.odom_hz}</odom_publish_frequency>
       </plugin>
+      <!-- 轮关节的实测状态经桥送至 RSP，用来计算 base_link 到两侧车轮的动态 TF。 -->
       <plugin filename="libignition-gazebo-joint-state-publisher-system.so" name="ignition::gazebo::systems::JointStatePublisher">
         <topic>/joint_states</topic><joint_name>left_wheel_joint</joint_name><joint_name>right_wheel_joint</joint_name>
       </plugin>

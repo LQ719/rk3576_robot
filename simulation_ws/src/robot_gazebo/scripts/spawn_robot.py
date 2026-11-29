@@ -8,6 +8,7 @@ import time
 
 
 def ignition(*args, timeout=5):
+    # 将 CLI 的超时或非零退出统一为空应答，调用点决定继续等待还是报错。
     try:
         result = subprocess.run(["ign", *args], capture_output=True, text=True, timeout=timeout)
         return result.stdout if result.returncode == 0 else ""
@@ -16,6 +17,7 @@ def ignition(*args, timeout=5):
 
 
 def model_present(world):
+    # 针对本轮选定的世界查询 Scene，并按完整名称行匹配，避免同名前缀的其他实体。
     scene = ignition("service", "-s", f"/world/{world}/scene/info",
                      "--reqtype", "ignition.msgs.Empty", "--reptype", "ignition.msgs.Scene",
                      "--timeout", "2000", "--req", "")
@@ -27,6 +29,7 @@ def main():
     for arg in ("world", "x", "y", "yaw", "z", "sim-time"):
         parser.add_argument("--" + arg, required=True)
     opts = parser.parse_args()
+    # create 和 scene/info 都可发现后，才能先查重、再生成，并通过 Scene 回读结果。
     deadline = time.monotonic() + 65
     while time.monotonic() < deadline:
         services = ignition("service", "-l").splitlines()

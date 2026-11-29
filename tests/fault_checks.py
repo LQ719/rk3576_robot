@@ -13,6 +13,7 @@ from physics_checks import MockBoard, pose, require
 
 
 def victim(name):
+    # 只选当前用户、本轮分区中唯一的同名可执行文件，后续信号通过 pidfd 指向该进程。
     partition = os.environ["IGN_PARTITION"]
     require(partition.startswith("rk3576_test_") and os.environ.get("ROS_LOCALHOST_ONLY") == "1",
             "故障注入需要验收脚本的本机测试实例")
@@ -50,6 +51,7 @@ def main():
             a = pose()
             time.sleep(0.55)
             b = pose()
+            # 此处记录挂起期间的残余行程。停车断言在 SIGCONT 恢复进程后执行。
             result["travel_after_timeout_m"] = math.dist(a[:2], b[:2])
         finally:
             signal.pidfd_send_signal(fd, signal.SIGCONT)
@@ -58,6 +60,7 @@ def main():
         node.drive(0.5, (0.12, 0.))
         node.until(lambda: node.latest["/odom"].twist.twist.linear.x > 0.07, 3, (0.12, 0.))
         result["odom_before_kill_mps"] = node.latest["/odom"].twist.twist.linear.x
+        # 在里程计已确认运动时终止目标，由外层 runtime 验证 launch 退出和进程清理。
         signal.pidfd_send_signal(fd, signal.SIGKILL)
         result["killed_while_moving"] = True
     finally:

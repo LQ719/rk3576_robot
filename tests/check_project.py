@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "simulation_ws/src"
 GAZEBO = SRC / "robot_gazebo"
 DESC = SRC / "robot_description"
+# 离线验收直接导入源码生成器，可在安装工作区之前运行。
 sys.path.insert(0, str(GAZEBO))
 from robot_gazebo.scene import generate  # noqa: E402
 
@@ -45,10 +46,12 @@ class Project(unittest.TestCase):
     def check_assets(self, config, assets, sdf):
         world = ET.parse(sdf).getroot().find("world")
         self.assertEqual(world.get("name"), config["name"])
+        # 默认实例使用 include，带覆盖的实例会内联成 model。两类合起来应与场景清单一致。
         instances = {e.findtext("name") for e in world.findall("include")}
         instances.update(e.get("name") for e in world.findall("model") if e.get("name") != "architecture")
         self.assertEqual(instances, set(config["objects"]))
         for include in world.findall("include"):
+            # 沿 model:// → model.config → model.sdf 逐层解析，验证离线资源可用。
             uri = include.findtext("uri")
             self.assertTrue(uri.startswith("model://"))
             folder = assets / "models" / uri.removeprefix("model://")
@@ -59,6 +62,7 @@ class Project(unittest.TestCase):
         self.assertTrue(0.001 <= float(world.findtext("physics/max_step_size")) <= 0.005)
 
     def test_bridge(self):
+        # 唯一发往 Gazebo 的话题是保护后的速度，其目标必须和 DiffDrive 的输入吻合。
         bridges = yaml.safe_load((GAZEBO / "config/bridge.yaml").read_text())
         topics = {rule["ros_topic_name"]: rule for rule in bridges}
         self.assertEqual(len(topics), len(bridges))
@@ -81,6 +85,7 @@ class Project(unittest.TestCase):
                                                  thickness=0.15, material="blue_wall")}
         scene["models"] = {"block": {"scale": [1, 1, 2], "parts": [
             {"box": [1, 0.5, 0.4], "material": "wood", "centers": {"body": [0, 0, 0.2]}}]}}
+        # 把承托物排在被支撑物后面，并给它缩放和偏航，以检验依赖排序与坐标变换。
         scene["objects"] = {
             "marker": dict(model="block", support="bench", pose=[0.4, 0, 0.02, 0]),
             "bench": dict(model="block", pose=[1, -2, 0, math.pi/2], scale=[2, 1, 1.5],
@@ -106,6 +111,7 @@ class Project(unittest.TestCase):
             self.assertEqual(values(marker, "pose")[:3], [1, -1.6, 1.22])
 
     def test_footprint(self):
+        # 默认车体质心沿 x 应位于后支撑球与驱动轴之间，车体底面和轮侧均有间隙。
         p = yaml.safe_load((DESC / "config/robot.yaml").read_text())
         self.assertTrue(p["caster_x"] < p["body_com_x"] < 0)
         self.assertGreater(p["wheel_separation"]-p["wheel_width"], p["body_width"])
@@ -116,6 +122,7 @@ class Project(unittest.TestCase):
         self.assertGreaterEqual(p["laser_samples"], 2)
 
     def test_script_syntax(self):
+        # 只做语法解析，避免在离线阶段导入依赖 ROS 的测试和启动文件。
         for path in [*SRC.rglob("*.py"), *(ROOT / "scripts").glob("*.py"),
                      *(ROOT / "tests").glob("*.py"), *(ROOT / "tools").glob("*.py")]:
             ast.parse(path.read_text(), filename=str(path))

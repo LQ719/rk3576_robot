@@ -1,10 +1,12 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rk_rover">
+  <!-- 外部 YAML 可只包含要覆盖的字段。先检查键名，再合并为车体和传感器共用的参数 p。 -->
   <xacro:arg name="robot_config" default=""/>
   <xacro:property name="defaults" value="${xacro.load_yaml('../config/robot.yaml')}"/>
   <xacro:property name="custom" value="${xacro.load_yaml(xacro.arg('robot_config')) if xacro.arg('robot_config') else dict()}"/>
   <xacro:if value="${bool(custom.keys() - defaults.keys())}">${xacro.fatal('未知机器人配置键', custom.keys() - defaults.keys())}</xacro:if>
   <xacro:property name="p" value="${xacro.dotify(defaults | custom)}"/>
+  <!-- 车体底面应高于地面，车宽应能容纳在左右轮的内侧面之间。 -->
   <xacro:unless value="${0 &lt; p.body_height/2 &lt; p.body_z and 0 &lt; p.body_width &lt;= p.wheel_separation-p.wheel_width}">
     ${xacro.fatal('底盘需要离地，驱动轮内侧间距必须容纳底盘')}
   </xacro:unless>
@@ -25,6 +27,7 @@
     <material name="${name}"><color rgba="${colors[name]}"/></material>
   </xacro:macro>
 
+  <!-- 以均匀长方体的质心主轴计算惯量，xyz 给出质心在该连杆坐标系的位置。 -->
   <xacro:macro name="box_inertia" params="m x y z xyz">
     <inertial><origin xyz="${xyz}"/><mass value="${m}"/>
       <inertia ixx="${m*(y*y+z*z)/12}" iyy="${m*(x*x+z*z)/12}" izz="${m*(x*x+y*y)/12}" ixy="0" ixz="0" iyz="0"/>
@@ -41,6 +44,7 @@
       <collision><geometry><box size="${size[0]} ${size[1]} ${size[2]}"/></geometry></collision>
     </link>
   </xacro:macro>
+  <!-- 传感器高于车体顶面时补上可视安装柱，柱高随安装坐标变化。 -->
   <xacro:property name="deck_z" value="${p.body_z + p.body_height/2}"/>
   <xacro:macro name="mount_post" params="xyz width depth">
     <xacro:property name="point" value="${list(map(float, xyz.split()))}"/>
@@ -49,6 +53,7 @@
                         size="${width} ${depth} ${point[2]-deck_z}" color="alloy"/>
     </xacro:if>
   </xacro:macro>
+  <!-- base_link 取轮轴中点的地面投影。车壳和碰撞体抬到 body_z，质心可单独前后偏移。 -->
   <link name="base_link">
     <xacro:box_inertia m="${p.body_mass}" x="${p.body_length}" y="${p.body_width}" z="${p.body_height}" xyz="${p.body_com_x} 0 ${p.body_z}"/>
     <xacro:box_visual xyz="0 0 ${p.body_z}" size="${p.body_length} ${p.body_width} ${p.body_height}" color="teal"/>
@@ -74,11 +79,13 @@
     <gazebo reference="${side}_wheel_link"><mu1>${p.wheel_mu}</mu1><mu2>${p.wheel_mu}</mu2></gazebo>
   </xacro:macro>
   <xacro:wheel side="left" sign="1"/><xacro:wheel side="right" sign="-1"/>
+  <!-- 固定安装的位姿写入 URDF 后，由 robot_state_publisher 发布对应的静态 TF。 -->
   <xacro:macro name="fixed_joint" params="child xyz parent:=base_link rpy:='0 0 0'">
     <xacro:check_vector label="${child} xyz" text="${xyz}" count="3"/>
     <xacro:check_vector label="${child} rpy" text="${rpy}" count="3"/>
     <joint name="${child}_joint" type="fixed"><parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}" rpy="${rpy}"/></joint>
   </xacro:macro>
+  <!-- 后支撑球底部与驱动轮处于同一地面高度，低摩擦接触允许车尾在转向时横移。 -->
   <link name="caster_link">
     <visual><geometry><sphere radius="${p.caster_radius}"/></geometry><xacro:paint name="alloy"/></visual>
     <collision><geometry><sphere radius="${p.caster_radius}"/></geometry></collision>

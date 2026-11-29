@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <!-- 两端分别用对端可达的 IPv4 生成此配置，让默认参与者向该地址发起单播发现。 -->
   <participant profile_name="rk3576_initial_peer" is_default_profile="true">
     <rtps><builtin><initialPeersList>
       <locator><udpv4><address>@PEER_IPV4@</address></udpv4></locator>

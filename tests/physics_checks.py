@@ -35,6 +35,7 @@ def pose():
             raw = ign("model", "-m", "rk_rover", "-p")
             rows = re.findall(r"^\s*\[([-+\d.eE ]+)\]\s*$", raw, re.MULTILINE)
             if len(rows) == 2:
+                # ign model 分两行给出世界位置 (x, y, z) 和姿态 (roll, pitch, yaw)。
                 return [float(s) for row in rows for s in row.split()]
         except subprocess.SubprocessError as exc:
             raw = str(exc)
@@ -43,6 +44,7 @@ def pose():
 
 
 def service(world, name, reqtype, request):
+    # Transport 调用成功后还要核对服务端的布尔应答，才将世界操作视为生效。
     result = ign("service", "-s", f"/world/{world}/"+name, "--reqtype", "ignition.msgs."+reqtype,
                  "--reptype", "ignition.msgs.Boolean", "--timeout", "2500", "--req", request)
     require("data: true" in result, f"{name} 请求失败 {result}")
@@ -90,6 +92,7 @@ def physics(node, result, expect_gui=False):
     safe = []
     node.create_subscription(Twist, "/sim/cmd_vel_safe",
                              lambda m: safe.append((time.monotonic(), m.linear.x, m.angular.z)), 5)
+    # 丢弃订阅刚建立时的样本，再按本机接收间隔验证保护节点的墙钟输出频率。
     node.wait_wall(1.0)
     safe.clear()
     node.wait_wall(max(1.5, 4/guard["output_hz"]))
@@ -105,6 +108,7 @@ def physics(node, result, expect_gui=False):
               "camera_link", "camera_optical_frame", "laser_link"]
     node.until(lambda: all(tf.can_transform("odom", f, Time()) for f in frames), 8)
     result["tf_frames"] = frames
+    # TF 连通性之外，再核对静态变换的持久性、测量的唯一发布者和速度链两端的 QoS。
     static = node.get_publishers_info_by_topic("/tf_static")
     require(len(static) == 1 and static[0].qos_profile.durability == DurabilityPolicy.TRANSIENT_LOCAL,
             "静态 TF 的所有者或持久性错误")
@@ -140,6 +144,7 @@ def physics(node, result, expect_gui=False):
                               "right_yaw": angle_delta(turned[5], right[5])}
     m = result["world_motion"]
     def along_heading(start, end):
+        # 按起始车头方向投影世界位移，初始偏航改变后仍能判断前进和后退。
         return (end[0]-start[0])*math.cos(start[5]) + (end[1]-start[1])*math.sin(start[5])
     require(along_heading(b, forward) > 0.055 and along_heading(forward, reverse) < -0.05 and
             m["left_yaw"] > 0.18 and m["right_yaw"] < -0.18, f"物理运动方向/幅度异常 {m}")
@@ -147,6 +152,7 @@ def physics(node, result, expect_gui=False):
     result["keyboard_forward_mps"] = keyboard_check(node)
     limits = (guard["max_linear"], -guard["max_angular"])
     excess = (3*limits[0], 4*limits[1])
+    # 等本轮超限输入首次出现在保护输出，再检查整个观测窗口中的速度。
     first = len(safe)
     node.until(lambda: len(safe) > first and safe[-1][1:] == limits, 3, excess)
     node.drive(0.3, excess)
@@ -165,6 +171,7 @@ def physics(node, result, expect_gui=False):
     node.until(lambda: safe[-1][1:] == (0., 0.), 0.4)
     result["invalid_values_rejected"] = ["NaN", "Inf"]
     node.drive(0.5, (0.15, 0.))
+    # 暂停时持续发令，单独触发时钟停滞条件。恢复后先静默，检查是否重放暂停中的指令。
     service(world, "control", "WorldControl", "pause: true")
     node.wait_wall(0.7, (0.15, 0.))
     paused = node.clock
@@ -228,6 +235,7 @@ def physics(node, result, expect_gui=False):
     result["clock_after_rewind"] = node.clock
     sensors = ("/camera/camera_info", "/scan", "/imu")
     def new_sensor_epoch():
+        # 既核对样本是在回拨后收到的，也核对消息时标与当前 /clock 足够接近。
         return all(node.samples[n][-1][0] >= reset_seen and
                    -0.04 <= node.clock - seconds(node.latest[n].header.stamp) < 0.35 for n in sensors)
 

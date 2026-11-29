@@ -8,6 +8,7 @@ Visualization Manager:
   Class: ""
   Global Options:
     Background Color: 42; 48; 55
+    # 轮里程计提供 odom 到 base_link 的变换，因此启动后即可在 odom 系查看整车和测量。
     Fixed Frame: odom
     Frame Rate: 25
   Displays:
@@ -17,6 +18,7 @@ Visualization Manager:
       Cell Size: 0.5
       Plane Cell Count: 24
       Color: 112; 121; 130
+    # 以 Transient Local 订阅 /robot_description，RViz 晚启动也能取得发布端保留的车体描述。
     - Class: rviz_default_plugins/RobotModel
       Name: Rover
       Enabled: true
@@ -35,6 +37,7 @@ Visualization Manager:
       Show Axes: true
       Show Names: false
       Marker Scale: 0.16
+    # 扫描和图像的订阅可靠性与传感器桥的 Best Effort 发布策略匹配。
     - Class: rviz_default_plugins/LaserScan
       Name: Laser scan
       Enabled: true
@@ -70,6 +73,7 @@ Visualization Manager:
         Axes Radius: 0.012
       Covariance:
         Value: false
+    # 地图和规划路径留给后续定位导航节点，默认关闭相应显示项。
     - Class: rviz_default_plugins/Map
       Name: Map
       Enabled: false

@@ -34,17 +34,20 @@ def yaw(q):
 
 
 def angle_delta(before, after):
+    # 把跨越 ±π 的航向变化折回最短有符号转角，保留左右转的方向。
     return math.atan2(math.sin(after - before), math.cos(after - before))
 
 
 class MockBoard(Node):
     def __init__(self):
         super().__init__("mock_rk3576", parameter_overrides=[Parameter("use_sim_time", value=True)])
+        # 图像等大消息只留最新一帧，频率统计另存有界的时间戳序列。
         self.latest = {}
         self.samples = defaultdict(lambda: deque(maxlen=3000))
         self.clock = None
         self.clock_resets = 0
         self.last_send_wall = None
+        # Best Effort 订阅可接收本工程的传感器数据，也可匹配可靠发布的轮反馈。
         for topic, cls in TYPES.items():
             self.create_subscription(cls, topic, lambda msg, t=topic: self.receive(t, msg),
                                      qos_profile_sensor_data)
@@ -53,6 +56,7 @@ class MockBoard(Node):
         self.cmd = self.create_publisher(Twist, "/cmd_vel", QoSProfile(depth=1))
 
     def receive(self, topic, msg):
+        # 同时保存本机单调接收时刻和消息携带的仿真采样时刻，供两种频率统计使用。
         self.latest[topic] = msg
         self.samples[topic].append((time.monotonic(), seconds(msg.header.stamp)))
 
@@ -69,6 +73,7 @@ class MockBoard(Node):
         self.cmd.publish(t)
 
     def until(self, predicate, timeout=15, command=None):
+        # 等待期间继续处理 ROS 回调。提供 command 时每 50 ms 尝试重发，默认静默。
         start = next_send = time.monotonic()
         while not predicate():
             now = time.monotonic()
@@ -93,6 +98,7 @@ class MockBoard(Node):
         self.until(lambda: self.clock >= end, max(12, duration * 8), cmd)
 
     def ready(self, timeout):
+        # 既要收到各路测量与时钟，也要发现控制入口的订阅者，再开始闭环实验。
         self.until(lambda: len(self.latest) == len(TYPES) and self.clock is not None
                    and self.cmd.get_subscription_count() > 0, timeout)
 
@@ -101,11 +107,13 @@ class MockBoard(Node):
         return pose.position.x, pose.position.y, yaw(pose.orientation)
 
     def stopped(self):
+        # 通过里程计反馈判断停车，容差允许底盘静止时的微小残余速度。
         v = self.latest["/odom"].twist.twist
         return abs(v.linear.x) < 0.018 and abs(v.angular.z) < 0.06
 
 
 def measure(node):
+    # 同一段墙钟采样窗口内，用接收时刻算吞吐，用消息时标算每仿真秒采样数。
     start = time.monotonic()
     sim_start = node.clock
     node.wait_wall(5)
@@ -118,12 +126,14 @@ def measure(node):
                 f"{topic} 时间戳异常")
         rates[topic] = {"n": len(sample), "wall_hz": (len(sample)-1)/(walls[-1]-walls[0]),
                         "sim_hz": (len(sample)-1)/(stamps[-1]-stamps[0])}
+    # 图像带宽按实际收到的像素载荷计算，单位为十进制 MB/s。
     return {"rates": rates, "clock_rtf": (node.clock-sim_start)/(time.monotonic()-start),
             "image_payload_MB_s": rates["/camera/image_raw"]["wall_hz"] *
                                   len(node.latest["/camera/image_raw"].data) / 1e6}
 
 
 def validate_sensors(node, result, p):
+    # 针孔相机的水平视场和图宽决定像素焦距，用它独立核对 CameraInfo。
     width, height = p["camera_width"], p["camera_height"]
     focal = width/(2*math.tan(p["camera_hfov"]/2))
     image = node.latest["/camera/image_raw"]
@@ -137,6 +147,7 @@ def validate_sensors(node, result, p):
     scan = node.latest["/scan"]
     hits = [r for r in scan.ranges if math.isfinite(r) and scan.range_min <= r <= scan.range_max]
     count, fov = p["laser_samples"], p["laser_fov"]
+    # 整圆首尾是同一方向，N 束等分圆周。扇形扫描包含两端，只有 N−1 个间隔。
     step = fov/(count if math.isclose(fov, math.tau, rel_tol=1e-12) else count-1)
     require(len(scan.ranges) == count and abs(scan.angle_increment-step) < 1e-5
             and abs(scan.angle_min-p["laser_angle_min"]) < 1e-5
@@ -152,6 +163,7 @@ def validate_sensors(node, result, p):
             len(joints.position) == len(joints.velocity) == 2, "双轮状态不完整")
     frames = {"/camera/image_raw": "camera_optical_frame", "/camera/camera_info": "camera_optical_frame",
               "/scan": "laser_link", "/imu": "imu_link", "/odom": "odom"}
+    # 核对测量所属坐标系及其与 /clock 的时间差，板端可据此在采样时刻查询 TF。
     for topic, frame in frames.items():
         msg = node.latest[topic]
         require(msg.header.frame_id == frame, f"{topic} frame_id={msg.header.frame_id}，预期 {frame}")
@@ -175,6 +187,7 @@ def exercise(node, result):
     result["command_to_odom_ms"] = (time.monotonic()-start_wall)*1000
     node.drive(1.0, (0.12, 0.))
     x, y, head = node.pose()
+    # 把里程计位移投影到开始行驶时的车头方向，任意初始偏航下都可判断前进或倒退。
     result["forward_m"] = (x-start[0])*math.cos(start[2]) + (y-start[1])*math.sin(start[2])
     require(result["forward_m"] > 0.07 and min(node.latest["/joint_states"].velocity) > 1,
             "前进位移或轮速方向异常")
@@ -194,7 +207,7 @@ def exercise(node, result):
         if sign == 1:
             require(before_image != bytes(node.latest["/camera/image_raw"].data[::113]),
                     "转向前后的图像完全相同")
-    # 保持运动后静默；不发送零速，观测墙钟看门狗的端到端响应。
+    # 从最后一次发令起保持静默，以里程计进入停车阈值的时刻测量超时保护的端到端响应。
     node.drive(0.6, (0.12, 0.))
     silence = node.last_send_wall
     node.until(node.stopped, 2.5)
@@ -236,6 +249,7 @@ def main():
         exercise(node, result)
         result["passed"] = True
     finally:
+        # 中途断言失败也发出零速，并输出到失败点为止已经采集到的指标。
         node.publish()
         if opts.json:
             opts.json.write_text(json.dumps(result, indent=2) + "\n")

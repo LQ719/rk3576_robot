@@ -7,6 +7,7 @@ find_package(rosgraph_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 
+# 导出实际编译参数供编辑器索引，ROS 可执行文件安装到 ros2 run 约定的位置。
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_executable(control_guard src/control_guard.cpp)
 target_compile_features(control_guard PRIVATE cxx_std_17)
@@ -17,6 +18,7 @@ install(TARGETS control_guard DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   enable_testing()
+  # 单元程序直接包含保护逻辑头文件，可用手动推进的时钟检验截止时刻。
   add_executable(guard_test test/guard_test.cpp)
   target_include_directories(guard_test PRIVATE include)
   target_compile_features(guard_test PRIVATE cxx_std_17)

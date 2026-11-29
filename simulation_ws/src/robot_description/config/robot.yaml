@@ -2,22 +2,22 @@
 body_length: 0.35
 body_width: 0.28
 body_height: 0.12
-body_z: 0.107
-body_com_x: -0.032
+body_z: 0.107                    # 车体盒中心相对于 base_link 的高度
+body_com_x: -0.032               # 车体质心沿 x 的偏移，负值表示向车尾
 body_mass: 3.0
 
 wheel_radius: 0.05
 wheel_width: 0.035
-wheel_separation: 0.32
-wheel_mass: 0.18
-wheel_mu: 1.0
+wheel_separation: 0.32           # 左右轮中心距，关节位置与差速运动学共用
+wheel_mass: 0.18                 # 单个驱动轮的质量
+wheel_mu: 1.0                    # 两个接触方向使用相同的轮面摩擦系数
 wheel_effort: 4.0                # 单轮关节力矩上限，N·m
 wheel_velocity: 16.0             # 单轮关节角速度上限，rad/s
 caster_radius: 0.028
 caster_x: -0.14
 caster_mass: 0.045
-caster_mu: 0.015
-spawn_clearance: 0.003
+caster_mu: 0.015                 # 后支撑球的滑动摩擦系数
+spawn_clearance: 0.003           # 生成时 base_link 相对于世界 z=0 的高度
 
 # 外观材料，RGBA 空格分隔。装饰条和安装柱跟随车身尺寸和传感器位置。
 body_rgba: "0.055 0.35 0.39 1"
@@ -30,7 +30,8 @@ camera_xyz: "0.157 0 0.197"
 camera_rpy: "0 0 0"
 camera_size: [0.032, 0.070, 0.035]
 camera_mass: 0.045
-camera_lens_x: 0.017
+camera_lens_x: 0.017             # 从相机外壳中心沿局部 +X 到光心的距离
+# 图像尺寸以像素计，fps 是每仿真秒帧数，hfov 为水平视场，near/far 为裁剪距离。
 camera_width: 640
 camera_height: 480
 camera_fps: 10
@@ -43,19 +44,20 @@ laser_rpy: "0 0 0"
 laser_radius: 0.036
 laser_height: 0.030
 laser_mass: 0.08
+# 从 angle_min 起按递增角度扫描。整圆覆盖一周，首尾方向仅采样一次。
 laser_samples: 360
 laser_angle_min: -3.141592653589793
 laser_fov: 6.283185307179586
 laser_hz: 10
 laser_min: 0.12
 laser_max: 8.0
-laser_resolution: 0.01
+laser_resolution: 0.01           # 距离分辨率，m
 
 imu_xyz: "-0.03 0 0.138"
 imu_rpy: "0 0 0"
 imu_size: [0.020, 0.020, 0.008]
 imu_mass: 0.01
 imu_hz: 50
-gyro_stddev: 0.002
-accel_stddev: 0.02
-odom_hz: 30
+gyro_stddev: 0.002               # 各轴角速度噪声标准差，rad/s
+accel_stddev: 0.02               # 各轴线加速度噪声标准差，m/s²
+odom_hz: 30                      # DiffDrive 里程计和对应 TF 的仿真秒发布频率

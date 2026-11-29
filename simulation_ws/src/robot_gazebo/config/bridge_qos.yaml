@@ -2,6 +2,7 @@ sim_bridge:
   ros__parameters:
     # Humble 的桥从 ROS 参数读取 QoS overrides，桥规则 YAML 只负责类型、方向和深度。
     qos_overrides:
+      # 传感器和时钟由桥向 ROS 发布，接收端需能匹配 Best Effort。
       /camera/image_raw:
         publisher:
           reliability: best_effort
@@ -17,6 +18,7 @@ sim_bridge:
       /clock:
         publisher:
           reliability: best_effort
+      # 速度流向 Gazebo，因此在桥的 ROS 订阅端设置可靠性。
       /sim/cmd_vel_safe:
         subscription:
           reliability: reliable
