@@ -7,7 +7,7 @@
 第一步：电脑端（VS Code 的 WSL 终端）
 
 执行：
-
+```bash
 cd ~/rk3576_robot/simulation_ws
 
 source /opt/ros/humble/setup.bash
@@ -18,6 +18,7 @@ export ROS_LOCALHOST_ONLY=0
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 
 ros2 launch robot_bringup simulation.launch.py
+```
 
 保持仿真运行，不要关闭终端。
 
@@ -25,6 +26,7 @@ ros2 launch robot_bringup simulation.launch.py
 
 将你截图中的代码块完善为：
 
+```bash
 source /opt/ros/humble/setup.bash
 
 export ROS_DOMAIN_ID=20
@@ -33,6 +35,7 @@ export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 
 ros2 topic list -t
 ros2 topic info -v /cmd_vel
+```
 
 脚本生成工程专用实例令牌。直接使用 ros2 launch 启动的实例，在其终端按 Ctrl+C 退出。关闭两个可视化客户端可执行 `./scripts/start_simulation.sh gui:=false rviz:=false`。相机和 GPU LiDAR 仍在服务端渲染。本机默认自动为 Gazebo 选用 llvmpipe。仿真时钟回拨后，保护节点在相机、雷达、IMU 恢复当前时间戳前保持零速。
 
