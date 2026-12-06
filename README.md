@@ -101,3 +101,26 @@ printf 'camera_width: 320\ncamera_height: 240\n' > .work/camera-320.yaml
 |板端确认与 DDS 双向验证|[RK3576 联调](docs/rk3576_integration.md)|
 |执行状态与复现|[验收报告](docs/test_report.md)、[排障](docs/troubleshooting.md)|
 |所有源文件|[交付目录](docs/files.md)|
+
+## 虚拟机器人仿真平台
+
+本项目采用半实物仿真架构，将 RK3576 开发板端与
+电脑端虚拟机器人仿真环境分离部署。
+
+虚拟机器人仿真平台独立存放于另一个 GitHub 仓库，
+基于 ROS 2 Humble、Gazebo Fortress 和 RViz2 实现，
+用于机器人运动控制、传感器数据模拟及软硬件联合调试。
+
+### 仿真项目地址
+
+- [RK3576 虚拟机器人仿真项目](https://github.com/LQ719/robot_vision)
+
+### 系统组成
+
+- 电脑端：运行 Gazebo 虚拟机器人及仿真环境。
+- 开发板端：运行 RK3576 机器人控制程序。
+- 通信方式：通过 ROS 2 DDS 实现跨设备通信。
+- 数据交互：运动控制指令、RGB 图像、激光雷达、IMU 和轮反馈数据。
+
+具体的仿真环境搭建、启动流程、配置修改及联调方法，
+请参考虚拟机器人仿真项目中的 README.md。
