@@ -24,7 +24,7 @@ ros2 launch robot_bringup simulation.launch.py
 
 第二步：RK3576 开发板终端
 
-将你截图中的代码块完善为：
+执行：
 
 ```bash
 source /opt/ros/humble/setup.bash
