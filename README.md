@@ -4,22 +4,43 @@
 
 ## 启动
 
-在 WSL 侧用 VS Code 打开本工程，以下两个命令从工程根目录编译并启动仿真。
+第一步：电脑端（VS Code 的 WSL 终端）
 
+执行：
 ```bash
-./scripts/build.sh
-./scripts/start_simulation.sh
+cd ~/rk3576_robot/simulation_ws
+
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+
+export ROS_DOMAIN_ID=20
+export ROS_LOCALHOST_ONLY=0
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+
+ros2 launch robot_bringup simulation.launch.py
 ```
 
-启动脚本在前台运行。在第二个 WSL 终端加载环境后即可遥控，也可以停止这一实例。
+保持仿真运行，不要关闭终端。
+
+第二步：RK3576 开发板终端
+
+启动算法：
+
+打开两个终端。
+终端 1 启动探索节点，运行后保持这个终端打开
 
 ```bash
+cd ~/robot_vision/ros2_ws
 source /opt/ros/humble/setup.bash
-source simulation_ws/install/setup.bash
-source scripts/dds_env.sh
-ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p use_sim_time:=true -p speed:=0.15 -p turn:=0.6
-# 退出遥控后
-./scripts/stop_simulation.sh
+source install/setup.bash
+export ROS_DOMAIN_ID=20
+ros2 launch autonomous_exploration exploration.launch.py
+```
+终端 2 让小车开始按算法行动。
+```bash
+source /opt/ros/humble/setup.bash
+export ROS_DOMAIN_ID=20
+ros2 service call /exploration/start std_srvs/srv/Trigger '{}'
 ```
 
 脚本生成工程专用实例令牌。直接使用 ros2 launch 启动的实例，在其终端按 Ctrl+C 退出。关闭两个可视化客户端可执行 `./scripts/start_simulation.sh gui:=false rviz:=false`。相机和 GPU LiDAR 仍在服务端渲染。本机默认自动为 Gazebo 选用 llvmpipe。仿真时钟回拨后，保护节点在相机、雷达、IMU 恢复当前时间戳前保持零速。
@@ -87,3 +108,5 @@ printf 'camera_width: 320\ncamera_height: 240\n' > .work/camera-320.yaml
 |执行状态与复现|[验收报告](docs/test_report.md)、[排障](docs/troubleshooting.md)|
 |Gazebo 自动标注、YOLOv8n 训练与板端验收|[中文操作手册](tools/vision/README.md)、[本次实测](docs/vision_results.md)|
 |所有源文件|[交付目录](docs/files.md)|
+
+
