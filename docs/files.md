@@ -27,7 +27,8 @@ rk3576_robot/
 │   ├── interfaces.md
 │   ├── rk3576_integration.md
 │   ├── test_report.md
-│   └── troubleshooting.md
+│   ├── troubleshooting.md
+│   └── vision_results.md
 ├── robot_ws/
 │   └── src/
 │       └── .gitkeep
@@ -51,6 +52,10 @@ rk3576_robot/
 │       │   │   └── lab.rviz
 │       │   ├── CMakeLists.txt
 │       │   └── package.xml
+│       ├── robot_dataset/
+│       │   ├── CMakeLists.txt
+│       │   ├── package.xml
+│       │   └── src/capture_pair.cpp
 │       ├── robot_description/
 │       │   ├── config/
 │       │   │   └── robot.yaml
@@ -93,9 +98,27 @@ rk3576_robot/
 │   ├── customization_checks.py
 │   ├── fault_checks.py
 │   ├── physics_checks.py
-│   └── runtime.py
+│   ├── runtime.py
+│   └── vision_checks.py
 ├── tools/
-│   └── mock_rk3576.py
+│   ├── mock_rk3576.py
+│   └── vision/
+│       ├── README.md
+│       ├── audit.py
+│       ├── board_live.py
+│       ├── classes.yaml
+│       ├── collect.py
+│       ├── compare.py
+│       ├── deploy.sh
+│       ├── detector.py
+│       ├── export_model.py
+│       ├── geometry_check.py
+│       ├── install.sh
+│       ├── motion_sample.py
+│       ├── predict.py
+│       ├── release.py
+│       ├── train.py
+│       └── world.py
 ├── .gitignore
 ├── AGENTS.md
 └── README.md

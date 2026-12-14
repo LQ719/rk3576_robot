@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.16)
+project(robot_dataset)
+find_package(ament_cmake REQUIRED)
+find_package(ignition-transport11 REQUIRED)
+add_executable(capture_pair src/capture_pair.cpp)
+target_compile_features(capture_pair PRIVATE cxx_std_17)
+target_compile_options(capture_pair PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(capture_pair ignition-transport11::core)
+install(TARGETS capture_pair DESTINATION lib/${PROJECT_NAME})
+if(BUILD_TESTING)
+  find_package(ament_cmake_test REQUIRED)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  ament_add_test(vision_offline COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/vision_checks.py TIMEOUT 20
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
+endif()
+ament_package()

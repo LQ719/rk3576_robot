@@ -31,7 +31,7 @@ class Project(unittest.TestCase):
             self.assertIn(f"project({name})", manifest.with_name("CMakeLists.txt").read_text())
             self.assertEqual(root.findtext("export/build_type"), "ament_cmake")
             packages.add(name)
-        self.assertEqual(packages, {"robot_bringup", "robot_description", "robot_sim_control", "robot_gazebo"})
+        self.assertEqual(packages, {"robot_bringup", "robot_description", "robot_sim_control", "robot_gazebo", "robot_dataset"})
 
     def test_xml_resources(self):
         for ext in ("*.xml", "*.xacro", "*.sdf", "model.config"):

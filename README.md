@@ -85,4 +85,5 @@ printf 'camera_width: 320\ncamera_height: 240\n' > .work/camera-320.yaml
 |系统职责与 SLAM/Nav2/NPU/PID 接入|[架构](docs/architecture.md)|
 |板端确认与 DDS 双向验证|[RK3576 联调](docs/rk3576_integration.md)|
 |执行状态与复现|[验收报告](docs/test_report.md)、[排障](docs/troubleshooting.md)|
+|Gazebo 自动标注、YOLOv8n 训练与板端验收|[中文操作手册](tools/vision/README.md)、[本次实测](docs/vision_results.md)|
 |所有源文件|[交付目录](docs/files.md)|

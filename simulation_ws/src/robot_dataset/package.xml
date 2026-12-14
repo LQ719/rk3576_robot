@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>robot_dataset</name><version>0.1.0</version>
+  <description>训练专用 Fortress 双相机同步采集客户端。</description>
+  <maintainer email="maintainers@example.invalid">RK3576 simulation maintainers</maintainer>
+  <license>LicenseRef-Unspecified</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>ignition-transport11</depend>
+  <test_depend>ament_cmake_test</test_depend>
+  <test_depend>python3-opencv</test_depend>
+  <test_depend>python3-pil</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

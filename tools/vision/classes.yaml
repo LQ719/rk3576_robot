@@ -1,0 +1,6 @@
+# 顺序即 YOLO 类别号，Gazebo 语义类号为 YOLO + 1。0 留给背景。
+- {name: table, model: lab_table}
+- {name: chair, model: blue_chair}
+- {name: cardboard_box, model: supply_crate}
+- {name: cabinet, model: cabinet}
+- {name: bottle, model: sample_bottle}
