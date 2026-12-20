@@ -3,11 +3,14 @@
 import ast
 import json
 import math
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+import uuid
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -130,6 +133,51 @@ class Project(unittest.TestCase):
             subprocess.run(["bash", "-n", path], check=True)
         for path in (ROOT / ".vscode").glob("*.json"):
             json.loads(path.read_text())
+
+    def test_simulation_session(self):
+        # 在独立目录用带令牌的轻量进程模拟 launch，不接触正在联调的 .run。
+        with TemporaryDirectory(dir=ROOT) as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            for name in ("session.py", "start_simulation.sh", "common.sh", "dds_env.sh"):
+                shutil.copy(ROOT / "scripts" / name, scripts)
+            state = Path(tmp) / ".run/simulation.json"
+
+            def run(*args):
+                return subprocess.run(args, cwd=tmp, env=dict(PATH=os.defpath, ROS_DOMAIN_ID="58"),
+                                      text=True, capture_output=True, timeout=5)
+
+            status = (scripts / "start_simulation.sh", "--status")
+            self.assertEqual(run(*status).returncode, 1)
+            self.assertEqual(run(*status, "gui:=false").returncode, 2)
+            self.assertFalse(state.exists())
+            token = uuid.uuid4().hex
+            env = dict(RK3576_SIM_SESSION=token, ROS_DOMAIN_ID="20", RMW_IMPLEMENTATION="rmw_fastrtps_cpp")
+            with subprocess.Popen(["sleep", "20"], env=env) as launch:
+                try:
+                    original = json.dumps({"pid": launch.pid, "token": token})
+                    state.write_text(original)
+                    result = run(*status)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(str(launch.pid), result.stdout)
+                    self.assertIn("ROS_DOMAIN_ID=20", result.stdout)
+                    self.assertIn("RMW_IMPLEMENTATION=rmw_fastrtps_cpp", result.stdout)
+                    self.assertNotIn(token, result.stdout)
+                    duplicate = run(sys.executable, scripts / "session.py", "start")
+                    self.assertEqual(duplicate.returncode, 1)
+                    self.assertIn("./scripts/stop_simulation.sh", duplicate.stderr)
+                    self.assertEqual(state.read_text(), original)
+                    self.assertIsNone(launch.poll())
+                    # 只有子进程带令牌时，不能把已退出或被复用的 PID 报成运行中的 launch。
+                    state.write_text(json.dumps({"pid": os.getpid(), "token": token}))
+                    orphan = run(*status)
+                    self.assertEqual(orphan.returncode, 1)
+                    self.assertIn("关联进程", orphan.stdout)
+                finally:
+                    launch.terminate()
+            stale = run(*status)
+            self.assertEqual(stale.returncode, 1)
+            self.assertIn("没有通过脚本启动", stale.stdout)
 
     def test_rviz(self):
         manager = yaml.safe_load((SRC / "robot_bringup/rviz/lab.rviz").read_text())["Visualization Manager"]

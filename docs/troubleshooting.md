@@ -4,6 +4,18 @@
 
 用 scripts/check_environment.sh 核对 Jammy、WSL2、工具路径及 apt-cache。打开新的 VS Code WSL 终端后从 /opt/ros/humble/setup.bash 加载基础环境，再加载 simulation_ws/install/setup.bash。编译数据库在 simulation_ws/build/robot_sim_control/compile_commands.json，调试符号由 scripts/build.sh 的 RelWithDebInfo 提供。系统 ptrace 策略限制 GDB 附加时，使用独立启动的调试配置。在独立调试域中需要同域 /clock 前进才允许输出速度。
 
+## 提示已有仿真实例
+
+在工程根目录执行 `./scripts/start_simulation.sh --status`，检查由启动脚本或 VS Code 的 Start Simulation 任务启动的实例。脚本按实例令牌核对进程，能读取时会显示原终端、ROS 域和 RMW。查询只检查进程，传感器是否在更新还需查看对应话题。
+
+如果 launch 仍在运行，查询返回 0。保留原终端，直接使用现有的 Gazebo 和 RViz2 窗口即可。重复启动返回 1，不会应用新参数。若需要重置场景，先停下探索或遥控，再从工程根目录执行以下命令。
+
+```bash
+./scripts/stop_simulation.sh && ./scripts/start_simulation.sh
+```
+
+如果查询返回 1 并提示仍有关联进程，也用上面的命令清理后重启。若提示没有脚本启动的实例，直接运行 `./scripts/start_simulation.sh` 即可。请勿手动删除 `.run/simulation.json`，停止脚本需要其中的令牌。直接用 `ros2 launch` 启动的仿真不在查询范围内，需在原终端按 Ctrl+C 退出后再切换到脚本。
+
 ## 窗口、渲染与传感器
 
 检查 DISPLAY、WAYLAND_DISPLAY、/mnt/wslg、/dev/dxg、glxinfo -B 和 .run/logs 的 Ogre 报错。Ogre2 服务端与 RViz2 都需要可用 OpenGL。可临时用 `LIBGL_ALWAYS_SOFTWARE=1 ./scripts/start_simulation.sh` 对比驱动路径，重测实时因子与帧率。仅将环境变量用于当前命令。图像为空时先运行 `ign topic -i -t /camera/image_raw`，再看 `ros2 topic info -v /camera/image_raw` 和 RViz 的 Best Effort 配置。GPU 雷达同样依赖渲染。
